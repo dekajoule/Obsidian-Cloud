@@ -37,6 +37,26 @@ export class E2eeManager {
     return true;
   }
 
+  /**
+   * Whether the key pair held here is still the account's key pair on the
+   * server. It is not after the server was reset or the account's keys were
+   * re-created: every name and note would then fail to decrypt while the UI
+   * still says "unlocked". True when it cannot be checked (offline), so a
+   * network failure never locks a working device.
+   */
+  async matchesServer(): Promise<boolean> {
+    if (!this.publicKey) return false;
+    try {
+      const keys = await this.http.get<UserKeysDto>('/e2ee/keys/me');
+      // Re-export the server's key in this runtime so both sides share one
+      // encoding (the key may have been created by another browser engine).
+      const server = await e2.exportPublicKey(await e2.importPublicKey(keys.publicKey));
+      return server === (await e2.exportPublicKey(this.publicKey));
+    } catch (err) {
+      return !(err instanceof HttpError && err.status === 404);
+    }
+  }
+
   /** Whether the account has keys registered yet, and if they're unlocked here. */
   async status(): Promise<E2eeStatus> {
     if (this.privateKey) return 'unlocked';

@@ -65,6 +65,13 @@ export class EncryptedProvider {
   private syncedOnce = false;
   /** Local updates produced while the socket was down (they were never sent). */
   private localPending = false;
+  /** What the relay's stored log amounts to, rebuilt from the replay of this
+   *  connection. Compared with the real doc at T_SYNCED to detect local state
+   *  the relay never received (persisted offline edits, a push that was cut
+   *  off by a closed socket). Dropped once the comparison is made. */
+  private serverDoc: Y.Doc | null = null;
+  /** Frames still being encrypted — not handed to the socket yet. */
+  private readonly sending = new Set<Promise<void>>();
   private reconnectDelay = RECONNECT_MIN_MS;
   private readonly onDocUpdate: (update: Uint8Array, origin: unknown) => void;
   private readonly onAwareness?: (
@@ -75,7 +82,7 @@ export class EncryptedProvider {
   constructor(private readonly opts: EncryptedProviderOptions) {
     this.onDocUpdate = (update, origin) => {
       if (origin === this.origin) return; // applied from the network — don't echo
-      void this.send(T_UPDATE, update);
+      this.track(this.send(T_UPDATE, update));
     };
     this.opts.doc.on('update', this.onDocUpdate);
 
@@ -97,6 +104,8 @@ export class EncryptedProvider {
     this.replayCount = 0;
     this.replayFailed = false;
     this.syncedOnce = false;
+    this.serverDoc?.destroy();
+    this.serverDoc = new Y.Doc();
     void (async () => {
       let token: string | null = null;
       try {
@@ -146,11 +155,9 @@ export class EncryptedProvider {
     try {
       if (type === T_UPDATE) {
         if (!this.syncedOnce) this.replayCount++;
-        Y.applyUpdate(
-          this.opts.doc,
-          await decryptBytes(this.opts.contentKey, payload, 'yupdate'),
-          this.origin,
-        );
+        const update = await decryptBytes(this.opts.contentKey, payload, 'yupdate');
+        if (!this.syncedOnce && this.serverDoc) Y.applyUpdate(this.serverDoc, update);
+        Y.applyUpdate(this.opts.doc, update, this.origin);
       } else if (type === T_AWARENESS && this.opts.awareness) {
         applyAwarenessUpdate(
           this.opts.awareness,
@@ -170,12 +177,21 @@ export class EncryptedProvider {
           !this.replayFailed &&
           this.replayCount > COMPACT_AFTER_UPDATES &&
           (this.opts.canCompact?.() ?? true);
+        // Our doc now contains the whole stored log. If it holds more than
+        // that, the relay is missing state only this device has — it must go
+        // up even though nothing changed during this connection.
+        const localAhead =
+          !this.syncedOnce &&
+          this.serverDoc !== null &&
+          !Y.equalSnapshots(Y.snapshot(this.opts.doc), Y.snapshot(this.serverDoc));
+        this.serverDoc?.destroy();
+        this.serverDoc = null;
         // Skip the redundant full-state append when nothing local is pending
-        // and the server already has content — reconnect churn on large notes
-        // otherwise grows the stored log by one snapshot per connect.
-        if (compact || this.localPending || this.replayCount === 0) {
-          await this.send(compact ? T_REPLACE : T_UPDATE, Y.encodeStateAsUpdate(this.opts.doc));
+        // and the server already has everything — reconnect churn on large
+        // notes otherwise grows the stored log by one snapshot per connect.
+        if (compact || this.localPending || localAhead || this.replayCount === 0) {
           this.localPending = false;
+          await this.send(compact ? T_REPLACE : T_UPDATE, Y.encodeStateAsUpdate(this.opts.doc));
         }
         this.syncedOnce = true;
         this.opts.onSynced?.();
@@ -189,24 +205,48 @@ export class EncryptedProvider {
 
   private async send(type: number, plaintext: Uint8Array): Promise<void> {
     const ws = this.ws;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      // Doc updates produced while offline are folded into the full-state
-      // push on the next successful sync.
-      if (type === T_UPDATE) this.localPending = true;
-      return;
-    }
+    // Doc state that could not be sent is folded into the full-state push on
+    // the next successful sync.
+    const unsent = (): void => {
+      if (type !== T_AWARENESS) this.localPending = true;
+    };
+    if (!ws || ws.readyState !== WebSocket.OPEN) return unsent();
     // T_REPLACE carries a full-state Yjs update; the relay re-broadcasts it as
     // a T_UPDATE, so it is bound with the same 'yupdate' purpose.
     const purpose: CryptoPurpose = type === T_AWARENESS ? 'awareness' : 'yupdate';
     try {
-      ws.send(frame(type, await encryptBytes(this.opts.contentKey, plaintext, purpose)));
+      const data = frame(type, await encryptBytes(this.opts.contentKey, plaintext, purpose));
+      // The socket may have closed while encrypting; send() on a closing
+      // socket discards the frame without throwing.
+      if (ws.readyState !== WebSocket.OPEN) return unsent();
+      ws.send(data);
     } catch {
-      if (type === T_UPDATE) this.localPending = true;
+      unsent();
     }
+  }
+
+  private track(p: Promise<void>): void {
+    this.sending.add(p);
+    void p.finally(() => this.sending.delete(p));
+  }
+
+  /**
+   * Resolves once every local update produced so far has been handed to the
+   * socket (encryption is async, so `doc.transact()` returning does not mean
+   * the frame left). Await this before destroying a short-lived provider —
+   * frames still being encrypted when the socket closes are lost. Returns
+   * false when something could not be sent (socket down); it then stays
+   * pending for the next successful sync.
+   */
+  async flush(): Promise<boolean> {
+    while (this.sending.size > 0) await Promise.allSettled([...this.sending]);
+    return !this.localPending;
   }
 
   destroy(): void {
     this.destroyed = true;
+    this.serverDoc?.destroy();
+    this.serverDoc = null;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.opts.doc.off('update', this.onDocUpdate);
     if (this.opts.awareness && this.onAwareness) this.opts.awareness.off('update', this.onAwareness);

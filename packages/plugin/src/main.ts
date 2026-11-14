@@ -275,15 +275,18 @@ export default class ObsidianCloudPlugin extends Plugin {
       if (force) new Notice(t('notice.signInFirst'));
       return;
     }
-    if (this.e2ee.unlocked) {
-      this.setE2eeState('unlocked');
-      return;
-    }
-    // Reuse a key persisted on this device — no passphrase prompt on relaunch.
-    if (await this.e2ee.tryRestore()) {
-      this.setE2eeState('unlocked');
-      this.syncEngine.onEncryptionUnlocked();
-      return;
+    // Reuse the key held in memory or persisted on this device (no passphrase
+    // prompt on relaunch) — but only while it is still the account's key on
+    // the server. A key from before a server reset decrypts nothing: vaults
+    // would silently vanish from the picker. Drop it and ask again instead.
+    const inMemory = this.e2ee.unlocked;
+    if (inMemory || (await this.e2ee.tryRestore())) {
+      if (await this.e2ee.matchesServer()) {
+        this.setE2eeState('unlocked');
+        if (!inMemory) this.syncEngine.onEncryptionUnlocked();
+        return;
+      }
+      this.e2ee.lock();
     }
     let status: 'not-setup' | 'locked' | 'unlocked';
     try {
@@ -404,6 +407,17 @@ export default class ObsidianCloudPlugin extends Plugin {
     }
     const url = this.webUrl(path);
     if (url) window.open(url);
+  }
+
+  /**
+   * The session ended (sign-out, or the server rejected the refresh token).
+   * The unlocked key pair belongs to that session's account and must not
+   * carry over into the next sign-in, which may be a different account or a
+   * re-created server.
+   */
+  onSessionEnded(): void {
+    this.e2ee?.lock();
+    this.e2eeState = 'unknown';
   }
 
   lockEncryption(): void {

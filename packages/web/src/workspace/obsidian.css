@@ -1164,6 +1164,9 @@ button.mod-warning {
 .markdown-source-view .cm-content {
   padding: 8px 32px 30vh;
   caret-color: var(--text-accent);
+  /* The shared editor host caps the content at a fixed width; here the width
+     follows "readable line length" (is-readable-line-width) instead. */
+  max-width: none;
 }
 .markdown-source-view .cm-activeLine {
   background: transparent;

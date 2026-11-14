@@ -24,8 +24,10 @@ export interface DocSessionCallbacks {
   /** The user deferred the conflict — the owner should close this session so
    *  reopening the file asks again. */
   onDeferred: () => void;
-  /** Initial seeding finished; the two-way bridge is live. */
-  onSeeded?: () => void;
+  /** Initial seeding finished; the two-way bridge is live. `delivered` is
+   *  false when the seed could not be sent (connection dropped) — it stays
+   *  in local persistence and goes up on the next successful sync. */
+  onSeeded?: (delivered: boolean) => void;
   onError?: (message: string) => void;
 }
 
@@ -149,7 +151,12 @@ export class DocSession {
         this.callbacks.onDeferred();
         return;
       }
-      this.callbacks.onSeeded?.();
+      // A pushed seed is encrypted asynchronously. Owners of short-lived
+      // sessions close them on onSeeded — report only once the frames have
+      // actually been handed to the socket, or the note body is lost.
+      const delivered = (await this.provider?.flush()) ?? false;
+      if (this.destroyed) return;
+      this.callbacks.onSeeded?.(delivered);
     } catch (err) {
       this.callbacks.onError?.(`Could not seed “${this.file.path}”: ${(err as Error).message}`);
     }

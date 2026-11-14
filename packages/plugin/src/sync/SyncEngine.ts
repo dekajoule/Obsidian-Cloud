@@ -82,6 +82,8 @@ export class SyncEngine {
   private readonly textSeedTimers = new Map<string, number>();
   /** Serialized content seeding for files pushed during reconcile. */
   private seedChain: Promise<void> = Promise.resolve();
+  /** The one-time note content pass is queued or running. */
+  private verifyingContent = false;
   /** Whether the "key all my docs for admins" backfill ran this session. */
   private adminBackfillDone = false;
   /** Parent id for top-level vault items: the chosen vault node, or null for
@@ -549,6 +551,22 @@ export class SyncEngine {
     // locked, failed or partial first attempt stays a safe merge.
     const baselineEstablished = initialSync && decryptFailures === 0;
     if (baselineEstablished) settings.initialSyncDone = true;
+
+    // Once per device: run every note through a short-lived session. Plugin
+    // versions up to 0.2.0 closed those sessions before the note body had been
+    // sent, leaving notes empty on the server while this device considered
+    // them synced; the session now detects and uploads that missing state.
+    if (!initialSync && decryptFailures === 0 && !settings.noteContentVerified && !this.verifyingContent) {
+      this.verifyingContent = true;
+      for (const [path, docId] of Object.entries(settings.docIds)) this.queueContentSeed(path, docId);
+      this.seedChain = this.seedChain.then(async () => {
+        this.verifyingContent = false;
+        // Signed out or switched vaults meanwhile: the pass did not cover it.
+        if (!this.ready) return;
+        settings.noteContentVerified = true;
+        await this.plugin.saveSettings();
+      });
+    }
 
     if (
       JSON.stringify([settings.trackedPaths, settings.docIds]) !== settingsSnapshot ||
@@ -1114,7 +1132,10 @@ export class SyncEngine {
       const session = new DocSession(this.plugin, af, docId, {
         resolveConflict: (c) => this.resolveContentConflict(c),
         onDeferred: finish,
-        onSeeded: finish,
+        onSeeded: (delivered) => {
+          if (!delivered) this.log.error(`Could not upload the content of “${path}” — it is retried when the note is next opened.`);
+          finish();
+        },
         onError: (m) => {
           this.log.error(m);
           finish();

@@ -21,6 +21,7 @@ export const DEVICE_STATE_KEYS = [
   'initialSyncDone',
   'adminKeySignature',
   'configPushed',
+  'noteContentVerified',
 ] as const;
 
 export type DeviceStateKey = (typeof DEVICE_STATE_KEYS)[number];

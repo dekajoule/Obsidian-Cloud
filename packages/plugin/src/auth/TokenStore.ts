@@ -34,6 +34,8 @@ export class TokenStore {
   }
 
   clear(): void {
+    // Before the account id goes: the persisted keys are stored under it.
+    this.plugin.onSessionEnded();
     this.accessToken = null;
     this.accessExpiry = 0;
     this.plugin.settings.refreshToken = null;

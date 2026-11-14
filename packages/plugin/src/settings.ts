@@ -37,6 +37,9 @@ export interface ObsidianCloudSettings {
   /** Explicitly sync the shared root instead of a vault (pre-vault servers and
    *  existing installs). Without a vault or this flag, nothing syncs yet. */
   legacyRoot: boolean;
+  /** Whether this device has re-checked that the server holds every note's
+   *  content (one-time pass, see SyncEngine). */
+  noteContentVerified: boolean;
   /** Config push bookkeeping: config-relative path → `docId:mtime:size`
    *  last uploaded from this device (skips unchanged files across restarts). */
   configPushed: Record<string, string>;
@@ -57,6 +60,7 @@ export const DEFAULT_SETTINGS: ObsidianCloudSettings = {
   vaultId: null,
   vaultName: null,
   legacyRoot: false,
+  noteContentVerified: false,
   configPushed: {},
 };
 
