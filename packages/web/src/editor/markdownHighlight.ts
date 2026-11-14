@@ -19,7 +19,8 @@ const style = HighlightStyle.define([
   { tag: t.url, color: 'var(--text-accent)' },
   { tag: t.monospace, color: 'var(--code-normal, var(--text-normal))', fontFamily: 'var(--font-monospace)' },
   { tag: t.quote, color: 'var(--text-muted)' },
-  { tag: t.list, color: 'var(--list-marker-color, var(--text-accent))' },
+  // No colour for t.list: the tag covers a list item's whole text, not just
+  // its marker (the marker is a processingInstruction, see below).
   { tag: t.contentSeparator, color: 'var(--text-faint)' },
   { tag: t.comment, color: 'var(--text-faint)' },
   { tag: obsidianTags.internalLink, color: 'var(--link-color, var(--text-accent))', textDecoration: 'underline' },
