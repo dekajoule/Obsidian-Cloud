@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { AdminUsers } from './AdminUsers';
 import { AdminAuthConfig } from './AdminAuthConfig';
+import { useT } from '../i18n';
 
 export function AdminPanel() {
+  const t = useT();
   const [tab, setTab] = useState<'users' | 'auth'>('users');
   return (
     <div className="oc-content">
@@ -20,13 +22,13 @@ export function AdminPanel() {
             className={`oc-btn${tab === 'users' ? ' oc-btn-accent' : ''}`}
             onClick={() => setTab('users')}
           >
-            Users
+            {t('admin.panel.tabUsers')}
           </button>
           <button
             className={`oc-btn${tab === 'auth' ? ' oc-btn-accent' : ''}`}
             onClick={() => setTab('auth')}
           >
-            Authentication
+            {t('admin.panel.tabAuth')}
           </button>
         </div>
         {tab === 'users' ? <AdminUsers /> : <AdminAuthConfig />}

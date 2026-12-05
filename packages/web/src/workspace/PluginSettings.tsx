@@ -3,6 +3,8 @@ import { pluginRegistry } from '../obsidian/host';
 import type { TrustState } from './usePlugins';
 import { LIcon } from './Sidebar';
 import type { EditorPrefs, EditorPrefsApi } from './editorPrefs';
+import { useT } from '../i18n';
+import type { Key } from '../i18n';
 
 /** 'editor', 'plugins' (overview) or a plugin id. */
 export type SettingsTab = string;
@@ -21,6 +23,7 @@ export function PluginSettings({
   onReset: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [, setV] = useState(0);
   useEffect(() => pluginRegistry.subscribe(() => setV((v) => v + 1)), []);
   const [tabId, setTabId] = useState<SettingsTab>(initialTab);
@@ -45,17 +48,17 @@ export function PluginSettings({
         </div>
         <div className="vertical-tabs-container">
           <div className="vertical-tab-header">
-            <div className="vertical-tab-header-group-title">Optionen</div>
+            <div className="vertical-tab-header-group-title">{t('wsb.settings.options')}</div>
             <div className={`vertical-tab-nav-item${tabId === 'editor' ? ' is-active' : ''}`} onClick={() => setTabId('editor')}>
-              Editor
+              {t('wsb.settings.editor')}
             </div>
-            <div className="vertical-tab-header-group-title">Community-Plugins</div>
+            <div className="vertical-tab-header-group-title">{t('wsb.settings.communityPlugins')}</div>
             <div className={`vertical-tab-nav-item${tabId === 'plugins' ? ' is-active' : ''}`} onClick={() => setTabId('plugins')}>
-              Übersicht
+              {t('wsb.settings.overview')}
             </div>
-            {[...pluginRegistry.settingTabs.values()].map((t) => (
-              <div key={t.id} className={`vertical-tab-nav-item${tabId === t.id ? ' is-active' : ''}`} onClick={() => setTabId(t.id)}>
-                {t.name}
+            {[...pluginRegistry.settingTabs.values()].map((st) => (
+              <div key={st.id} className={`vertical-tab-nav-item${tabId === st.id ? ' is-active' : ''}`} onClick={() => setTabId(st.id)}>
+                {st.name}
               </div>
             ))}
           </div>
@@ -67,12 +70,11 @@ export function PluginSettings({
                 <EditorSettings api={editorPrefs} />
               ) : (
                 <>
-                  <h2>Community-Plugins</h2>
+                  <h2>{t('wsb.settings.communityPlugins')}</h2>
                   <p className="oc-faint">
-                    Plugins kommen aus dem Ordner <code>.obsidian/plugins</code> dieses Vaults (vom Desktop
-                    synchronisiert) und laufen hier im Browser.{' '}
-                    {trust.kind === 'restricted' && 'Dieser Vault ist im eingeschränkten Modus – Plugins sind aus.'}
-                    {trust.kind === 'none' && 'Dieser Vault hat keine Community-Plugins.'}
+                    {t('wsb.settings.pluginsIntro')}{' '}
+                    {trust.kind === 'restricted' && t('wsb.settings.restricted')}
+                    {trust.kind === 'none' && t('wsb.settings.noPlugins')}
                   </p>
                   {pluginRegistry.plugins.map((p) => (
                     <div key={p.id} className="setting-item">
@@ -81,21 +83,27 @@ export function PluginSettings({
                           {p.name} <span className="oc-faint">{p.version}</span>
                         </div>
                         <div className="setting-item-description">
-                          {p.status === 'loaded' ? 'Aktiv' : p.status === 'skipped' ? `Übersprungen${p.error ? `: ${p.error}` : ''}` : `Fehler: ${p.error}`}
+                          {p.status === 'loaded'
+                            ? t('wsb.settings.status.active')
+                            : p.status === 'skipped'
+                              ? p.error
+                                ? t('wsb.settings.status.skippedWithReason', { reason: p.error })
+                                : t('wsb.settings.status.skipped')
+                              : t('wsb.settings.status.error', { error: p.error ?? '' })}
                         </div>
                       </div>
                       <div className="setting-item-control">
-                        {pluginRegistry.settingTabs.has(p.id) && <button onClick={() => setTabId(p.id)}>Optionen</button>}
+                        {pluginRegistry.settingTabs.has(p.id) && <button onClick={() => setTabId(p.id)}>{t('wsb.settings.options')}</button>}
                       </div>
                     </div>
                   ))}
                   <div className="setting-item">
                     <div className="setting-item-info">
-                      <div className="setting-item-name">Plugin-Vertrauen zurücksetzen</div>
-                      <div className="setting-item-description">Beim nächsten Laden erneut fragen, ob die Plugins laufen dürfen.</div>
+                      <div className="setting-item-name">{t('wsb.settings.resetTrust')}</div>
+                      <div className="setting-item-description">{t('wsb.settings.resetTrustDesc')}</div>
                     </div>
                     <div className="setting-item-control">
-                      <button onClick={onReset}>Zurücksetzen</button>
+                      <button onClick={onReset}>{t('wsb.settings.reset')}</button>
                     </div>
                   </div>
                 </>
@@ -117,9 +125,10 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
 }
 
 function EditorSettings({ api }: { api: EditorPrefsApi }) {
+  const t = useT();
   const { prefs, vault, overridden, set, reset } = api;
   const fromVault = (k: keyof EditorPrefs): string | null =>
-    overridden.includes(k) ? `Vault-Einstellung (Desktop): ${describe(k, vault[k])}` : null;
+    overridden.includes(k) ? t('wsb.settings.fromVault', { value: describe(t, k, vault[k]) }) : null;
   const item = (k: keyof EditorPrefs, name: string, desc: string, control: React.ReactNode) => (
     <div className="setting-item" key={k}>
       <div className="setting-item-info">
@@ -134,59 +143,56 @@ function EditorSettings({ api }: { api: EditorPrefsApi }) {
   );
   return (
     <>
-      <h2>Editor</h2>
-      <p className="oc-faint">
-        Voreinstellungen kommen aus <code>.obsidian/app.json</code> deines Vaults (wie am Desktop). Änderungen hier gelten
-        für diesen Browser.
-      </p>
+      <h2>{t('wsb.settings.editor')}</h2>
+      <p className="oc-faint">{t('wsb.settings.editorIntro')}</p>
       <div className="setting-item setting-item-heading">
         <div className="setting-item-info">
-          <div className="setting-item-name">Allgemein</div>
+          <div className="setting-item-name">{t('wsb.settings.general')}</div>
         </div>
       </div>
       {item(
         'defaultViewMode',
-        'Standardansicht für neue Tabs',
-        'Ansicht, in der Notizen geöffnet werden.',
+        t('wsb.settings.defaultView'),
+        t('wsb.settings.defaultViewDesc'),
         <select value={prefs.defaultViewMode} onChange={(e) => set({ defaultViewMode: e.target.value as EditorPrefs['defaultViewMode'] })}>
-          <option value="source">Bearbeiten</option>
-          <option value="preview">Lesen</option>
+          <option value="source">{t('wsb.settings.mode.edit')}</option>
+          <option value="preview">{t('wsb.settings.mode.read')}</option>
         </select>,
       )}
       {item(
         'livePreview',
-        'Standard-Bearbeitungsmodus',
-        'Live Preview zeigt Formatierung, Links, Tabellen und Callouts beim Schreiben gerendert an; der Quelltextmodus zeigt reines Markdown.',
+        t('wsb.settings.editMode'),
+        t('wsb.settings.editModeDesc'),
         <select value={prefs.livePreview ? 'live' : 'source'} onChange={(e) => set({ livePreview: e.target.value === 'live' })}>
-          <option value="live">Live Preview</option>
-          <option value="source">Quelltextmodus</option>
+          <option value="live">{t('wsb.settings.mode.live')}</option>
+          <option value="source">{t('wsb.settings.mode.sourceCode')}</option>
         </select>,
       )}
       <div className="setting-item setting-item-heading">
         <div className="setting-item-info">
-          <div className="setting-item-name">Darstellung</div>
+          <div className="setting-item-name">{t('wsb.settings.appearance')}</div>
         </div>
       </div>
       {item(
         'readableLineLength',
-        'Lesbare Zeilenlänge',
-        'Begrenzt die Textbreite auf ca. 750 px. Ausgeschaltet nutzt die Notiz die volle Fensterbreite.',
+        t('wsb.settings.readableLineLength'),
+        t('wsb.settings.readableLineLengthDesc'),
         <Toggle value={prefs.readableLineLength} onChange={(v) => set({ readableLineLength: v })} />,
       )}
       {item(
         'showLineNumber',
-        'Zeilennummern anzeigen',
-        'Zeilennummern im Editor.',
+        t('wsb.settings.lineNumbers'),
+        t('wsb.settings.lineNumbersDesc'),
         <Toggle value={prefs.showLineNumber} onChange={(v) => set({ showLineNumber: v })} />,
       )}
       {overridden.length > 0 && (
         <div className="setting-item">
           <div className="setting-item-info">
-            <div className="setting-item-name">Auf Vault-Einstellungen zurücksetzen</div>
-            <div className="setting-item-description">Verwirft die Änderungen dieses Browsers.</div>
+            <div className="setting-item-name">{t('wsb.settings.resetToVault')}</div>
+            <div className="setting-item-description">{t('wsb.settings.resetToVaultDesc')}</div>
           </div>
           <div className="setting-item-control">
-            <button onClick={reset}>Zurücksetzen</button>
+            <button onClick={reset}>{t('wsb.settings.reset')}</button>
           </div>
         </div>
       )}
@@ -194,9 +200,9 @@ function EditorSettings({ api }: { api: EditorPrefsApi }) {
   );
 }
 
-function describe(k: keyof EditorPrefs, v: EditorPrefs[keyof EditorPrefs]): string {
-  if (k === 'defaultViewMode') return v === 'preview' ? 'Lesen' : 'Bearbeiten';
-  if (k === 'livePreview') return v ? 'Live Preview' : 'Quelltextmodus';
-  if (typeof v === 'boolean') return v ? 'an' : 'aus';
+function describe(t: (key: Key) => string, k: keyof EditorPrefs, v: EditorPrefs[keyof EditorPrefs]): string {
+  if (k === 'defaultViewMode') return v === 'preview' ? t('wsb.settings.mode.read') : t('wsb.settings.mode.edit');
+  if (k === 'livePreview') return v ? t('wsb.settings.mode.live') : t('wsb.settings.mode.sourceCode');
+  if (typeof v === 'boolean') return v ? t('wsb.settings.on') : t('wsb.settings.off');
   return String(v);
 }

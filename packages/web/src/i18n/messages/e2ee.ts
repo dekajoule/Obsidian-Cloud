@@ -1,0 +1,51 @@
+export const en = {
+  'e2ee.modal.tooShort': 'Use at least 8 characters.',
+  'e2ee.modal.mismatch': 'Passphrases do not match.',
+  'e2ee.modal.wrongPassphrase': 'Wrong passphrase, or the stored key is corrupted.',
+  'e2ee.modal.titleSetup': 'Set up end-to-end encryption',
+  'e2ee.modal.titleUnlock': 'Unlock encryption',
+  'e2ee.modal.cancel': 'Cancel',
+  'e2ee.modal.working': 'Working…',
+  'e2ee.modal.setup': 'Set up',
+  'e2ee.modal.unlock': 'Unlock',
+  'e2ee.modal.introSetup.a': 'Choose a separate ',
+  'e2ee.modal.introSetup.b': 'encryption passphrase',
+  'e2ee.modal.introSetup.c': '. It never leaves this device and protects your private key. ',
+  'e2ee.modal.introSetup.d': 'If you lose it, your encrypted data cannot be recovered',
+  'e2ee.modal.introSetup.e': ' — not even by an admin.',
+  'e2ee.modal.introUnlock': 'Enter your encryption passphrase to unlock your vault on this device.',
+  'e2ee.modal.passphrase': 'Encryption passphrase',
+  'e2ee.modal.confirm': 'Confirm passphrase',
+  'e2ee.error.locked': 'Encryption is locked',
+  'e2ee.error.noEncryption': 'That user has not set up encryption yet, so notes cannot be shared with them.',
+  'e2ee.error.keyChanged':
+    "This user's encryption key changed since you last shared with them. Verify the new fingerprint with them, then trust it, before sharing.",
+  'e2ee.error.noKey': 'No encryption key for this item.',
+};
+
+export const de: Record<keyof typeof en, string> = {
+  'e2ee.modal.tooShort': 'Verwende mindestens 8 Zeichen.',
+  'e2ee.modal.mismatch': 'Die Passphrasen stimmen nicht überein.',
+  'e2ee.modal.wrongPassphrase': 'Falsche Passphrase oder der gespeicherte Schlüssel ist beschädigt.',
+  'e2ee.modal.titleSetup': 'Ende-zu-Ende-Verschlüsselung einrichten',
+  'e2ee.modal.titleUnlock': 'Verschlüsselung entsperren',
+  'e2ee.modal.cancel': 'Abbrechen',
+  'e2ee.modal.working': 'Wird ausgeführt…',
+  'e2ee.modal.setup': 'Einrichten',
+  'e2ee.modal.unlock': 'Entsperren',
+  'e2ee.modal.introSetup.a': 'Wähle eine separate ',
+  'e2ee.modal.introSetup.b': 'Verschlüsselungs-Passphrase',
+  'e2ee.modal.introSetup.c': '. Sie verlässt dieses Gerät nie und schützt deinen privaten Schlüssel. ',
+  'e2ee.modal.introSetup.d': 'Wenn du sie verlierst, können deine verschlüsselten Daten nicht wiederhergestellt werden',
+  'e2ee.modal.introSetup.e': ' — auch nicht von einem Admin.',
+  'e2ee.modal.introUnlock':
+    'Gib deine Verschlüsselungs-Passphrase ein, um deinen Vault auf diesem Gerät zu entsperren.',
+  'e2ee.modal.passphrase': 'Verschlüsselungs-Passphrase',
+  'e2ee.modal.confirm': 'Passphrase bestätigen',
+  'e2ee.error.locked': 'Die Verschlüsselung ist gesperrt',
+  'e2ee.error.noEncryption':
+    'Dieser Benutzer hat die Verschlüsselung noch nicht eingerichtet, daher können Notizen nicht mit ihm geteilt werden.',
+  'e2ee.error.keyChanged':
+    'Der Verschlüsselungsschlüssel dieses Benutzers hat sich geändert, seit du zuletzt mit ihm geteilt hast. Überprüfe den neuen Fingerabdruck mit ihm und vertraue ihm, bevor du teilst.',
+  'e2ee.error.noKey': 'Kein Verschlüsselungsschlüssel für dieses Element.',
+};

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { hasCapability } from '@oc/shared';
 import { useVaults } from '../vault/VaultContext';
+import { useT } from '../i18n';
+import { LanguageSelect } from '../i18n/LanguageSelect';
 import { AclPanel } from '../acl/AclPanel';
 import { ContextMenu, LIcon, type MenuItem } from './Sidebar';
 
@@ -16,6 +18,7 @@ export function VaultSwitcher({
   onLegacy: () => void;
   onError: (msg: string) => void;
 }) {
+  const t = useT();
   const { vaults, currentVaultId, selectVault, createVault, renameVault, deleteVault, hasLegacyContent } = useVaults();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [share, setShare] = useState(false);
@@ -28,37 +31,37 @@ export function VaultSwitcher({
       onClick: () => selectVault(v.id),
     })),
     {
-      label: 'Neuen Vault erstellen…',
+      label: t('ws.vault.create'),
       icon: 'plus',
       onClick: () => {
-        const name = window.prompt('Name des neuen Vaults');
+        const name = window.prompt(t('ws.vault.createPrompt'));
         if (name?.trim()) createVault(name.trim()).catch((e) => onError((e as Error).message));
       },
     },
   ];
   if (current && hasCapability(current.node.capabilities, 'edit')) {
     items.push({
-      label: 'Vault umbenennen…',
+      label: t('ws.vault.rename'),
       icon: 'pencil',
       onClick: () => {
-        const name = window.prompt('Neuer Name', current.name);
+        const name = window.prompt(t('ws.vault.renamePrompt'), current.name);
         if (name?.trim() && name !== current.name) renameVault(current.id, name.trim()).catch((e) => onError((e as Error).message));
       },
     });
   }
   if (current && hasCapability(current.node.capabilities, 'share')) {
-    items.push({ label: 'Vault teilen…', icon: 'link', onClick: () => setShare(true) });
+    items.push({ label: t('ws.vault.share'), icon: 'link', onClick: () => setShare(true) });
   }
-  if (hasLegacyContent || onAdmin) items.push({ label: 'Server-Baum (ohne Vault)', icon: 'list-tree', onClick: onLegacy });
-  if (onAdmin) items.push({ label: 'Benutzerverwaltung', icon: 'settings', onClick: onAdmin });
+  if (hasLegacyContent || onAdmin) items.push({ label: t('ws.vault.legacyTree'), icon: 'list-tree', onClick: onLegacy });
+  if (onAdmin) items.push({ label: t('ws.vault.userAdmin'), icon: 'settings', onClick: onAdmin });
   if (current && hasCapability(current.node.capabilities, 'delete')) {
     items.push({
-      label: 'Vault löschen…',
+      label: t('ws.vault.delete'),
       icon: 'trash',
       danger: true,
       onClick: () => {
         const typed = window.prompt(
-          `Vault „${current.name}“ mit ALLEN Notizen auf dem Server löschen? Zur Bestätigung den Namen eintippen:`,
+          t('ws.vault.deletePrompt', { name: current.name }),
         );
         if (typed === current.name) deleteVault(current.id).catch((e) => onError((e as Error).message));
       },
@@ -73,13 +76,14 @@ export function VaultSwitcher({
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           setMenu({ x: r.left, y: Math.max(8, r.top - 36 * items.length - 12) });
         }}
-        title="Vault wechseln"
+        title={t('ws.vault.switch')}
       >
         <LIcon name="vault" size={15} />
         <span className="workspace-drawer-vault-name">{current?.name ?? '—'}</span>
         <LIcon name="chevron-down" size={14} />
       </div>
-      <button className="clickable-icon" title="Konto & Einstellungen" onClick={onAccount}>
+      <LanguageSelect className="oc-input oc-lang-select" />
+      <button className="clickable-icon" title={t('ws.account.title')} onClick={onAccount}>
         <LIcon name="settings" size={16} />
       </button>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
@@ -98,16 +102,16 @@ export function VaultOnboarding({
   onAccount: () => void;
   onError: (msg: string) => void;
 }) {
+  const t = useT();
   const { createVault, hasLegacyContent } = useVaults();
-  const [name, setName] = useState('Mein Vault');
+  const [name, setName] = useState(() => t('ws.onboarding.defaultName'));
   const [busy, setBusy] = useState(false);
   return (
     <div className="oc-empty oc-onboarding">
       <LIcon name="vault" size={40} />
-      <h2>Noch kein Vault</h2>
+      <h2>{t('ws.onboarding.title')}</h2>
       <p className="oc-faint">
-        Ein Vault entspricht einem Obsidian-Vault. Lege hier einen leeren an – oder verbinde in der Obsidian-App das
-        Obsidian-Cloud-Plugin und wähle „Vault aus diesem lokalen Vault erstellen“.
+        {t('ws.onboarding.body')}
       </p>
       <div style={{ display: 'flex', gap: 8 }}>
         <input className="oc-input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -121,17 +125,17 @@ export function VaultOnboarding({
               .finally(() => setBusy(false));
           }}
         >
-          Vault erstellen
+          {t('ws.onboarding.create')}
         </button>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         {hasLegacyContent && (
           <button className="oc-btn" onClick={onLegacy}>
-            Vorhandene Inhalte (ohne Vault) ansehen
+            {t('ws.onboarding.legacy')}
           </button>
         )}
         <button className="oc-btn" onClick={onAccount}>
-          Konto
+          {t('ws.onboarding.account')}
         </button>
       </div>
     </div>

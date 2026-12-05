@@ -1,5 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
 import { wrapInline, prefixLines, insertBlock, TABLE } from './editorCommands';
 
 export function MarkdownToolbar({
@@ -14,6 +15,7 @@ export function MarkdownToolbar({
   onToggleMode?: () => void;
   disabled: boolean;
 }) {
+  const t = useT();
   const editDisabled = disabled || mode !== 'edit' || !view;
   const run = (fn: (v: EditorView) => void) => () => {
     if (view) fn(view);
@@ -44,25 +46,25 @@ export function MarkdownToolbar({
 
   return (
     <div className="oc-toolbar">
-      <IconBtn icon="bold" title="Bold" onClick={run((v) => wrapInline(v, '**'))} />
-      <IconBtn icon="italic" title="Italic" onClick={run((v) => wrapInline(v, '*'))} />
-      <IconBtn icon="strikethrough" title="Strikethrough" onClick={run((v) => wrapInline(v, '~~'))} />
-      <IconBtn icon="code" title="Inline code" onClick={run((v) => wrapInline(v, '`'))} />
+      <IconBtn icon="bold" title={t('editor.toolbar.bold')} onClick={run((v) => wrapInline(v, '**'))} />
+      <IconBtn icon="italic" title={t('editor.toolbar.italic')} onClick={run((v) => wrapInline(v, '*'))} />
+      <IconBtn icon="strikethrough" title={t('editor.toolbar.strikethrough')} onClick={run((v) => wrapInline(v, '~~'))} />
+      <IconBtn icon="code" title={t('editor.toolbar.inlineCode')} onClick={run((v) => wrapInline(v, '`'))} />
       <span className="oc-tb-sep" />
-      <TextBtn label="H1" title="Heading 1" onClick={run((v) => prefixLines(v, '# '))} />
-      <TextBtn label="H2" title="Heading 2" onClick={run((v) => prefixLines(v, '## '))} />
-      <TextBtn label="H3" title="Heading 3" onClick={run((v) => prefixLines(v, '### '))} />
+      <TextBtn label="H1" title={t('editor.toolbar.heading1')} onClick={run((v) => prefixLines(v, '# '))} />
+      <TextBtn label="H2" title={t('editor.toolbar.heading2')} onClick={run((v) => prefixLines(v, '## '))} />
+      <TextBtn label="H3" title={t('editor.toolbar.heading3')} onClick={run((v) => prefixLines(v, '### '))} />
       <span className="oc-tb-sep" />
-      <IconBtn icon="list" title="Bullet list" onClick={run((v) => prefixLines(v, '- '))} />
-      <IconBtn icon="listOrdered" title="Numbered list" onClick={run((v) => prefixLines(v, (i) => `${i + 1}. `))} />
-      <IconBtn icon="quote" title="Quote" onClick={run((v) => prefixLines(v, '> '))} />
-      <IconBtn icon="link" title="Link" onClick={run((v) => insertBlock(v, '[text](https://)'))} />
-      <IconBtn icon="table" title="Table" onClick={run((v) => insertBlock(v, TABLE))} />
+      <IconBtn icon="list" title={t('editor.toolbar.bulletList')} onClick={run((v) => prefixLines(v, '- '))} />
+      <IconBtn icon="listOrdered" title={t('editor.toolbar.numberedList')} onClick={run((v) => prefixLines(v, (i) => `${i + 1}. `))} />
+      <IconBtn icon="quote" title={t('editor.toolbar.quote')} onClick={run((v) => prefixLines(v, '> '))} />
+      <IconBtn icon="link" title={t('editor.toolbar.link')} onClick={run((v) => insertBlock(v, '[text](https://)'))} />
+      <IconBtn icon="table" title={t('editor.toolbar.table')} onClick={run((v) => insertBlock(v, TABLE))} />
       <span className="oc-tb-spacer" />
       {onToggleMode && (
-      <button className="oc-tb-btn oc-tb-text" title={mode === 'edit' ? 'Preview' : 'Edit'} onClick={onToggleMode}>
+      <button className="oc-tb-btn oc-tb-text" title={mode === 'edit' ? t('editor.toolbar.preview') : t('editor.toolbar.edit')} onClick={onToggleMode}>
         <Icon name={mode === 'edit' ? 'eye' : 'pencil'} size={15} />
-        <span style={{ marginLeft: 5 }}>{mode === 'edit' ? 'Preview' : 'Edit'}</span>
+        <span style={{ marginLeft: 5 }}>{mode === 'edit' ? t('editor.toolbar.preview') : t('editor.toolbar.edit')}</span>
       </button>
       )}
     </div>

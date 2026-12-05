@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { accountApi } from '../api/endpoints';
 import { Modal } from '../components/Modal';
+import { useT } from '../i18n';
 
 export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const { authFetch } = useAuth();
   const api = useMemo(() => accountApi(authFetch), [authFetch]);
   const [current, setCurrent] = useState('');
@@ -27,36 +29,36 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Change password"
+      title={t('account.changePassword.title')}
       onClose={onClose}
       footer={
         done ? (
           <button className="oc-btn oc-btn-accent" onClick={onClose}>
-            Done
+            {t('account.changePassword.done')}
           </button>
         ) : (
           <>
             <button className="oc-btn" onClick={onClose}>
-              Cancel
+              {t('account.changePassword.cancel')}
             </button>
             <button
               className="oc-btn oc-btn-accent"
               disabled={busy || current.length < 1 || next.length < 8}
               onClick={() => void submit()}
             >
-              {busy ? 'Saving…' : 'Update password'}
+              {busy ? t('account.changePassword.saving') : t('account.changePassword.submit')}
             </button>
           </>
         )
       }
     >
       {done ? (
-        <p>Your password has been updated.</p>
+        <p>{t('account.changePassword.success')}</p>
       ) : (
         <>
           {error && <div className="oc-error">{error}</div>}
           <div className="oc-field">
-            <label>Current password</label>
+            <label>{t('account.changePassword.current')}</label>
             <input
               className="oc-input"
               type="password"
@@ -65,7 +67,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             />
           </div>
           <div className="oc-field">
-            <label>New password (min 8 characters)</label>
+            <label>{t('account.changePassword.new')}</label>
             <input
               className="oc-input"
               type="password"

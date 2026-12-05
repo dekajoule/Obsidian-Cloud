@@ -15,6 +15,7 @@ import { Events } from './events';
 import { parseMetadata, type CachedMetadata } from './metadata';
 import { LinkResolver, getLinkpath } from './linkResolver';
 import { computeTextDiff } from './textDiff';
+import { t } from '../i18n';
 
 /** The vault-relative name of the config folder (fixed on the server). */
 export const CONFIG_DIR = CONFIG_FOLDER_NAME;
@@ -361,7 +362,7 @@ export class VaultStore extends Events {
 
   async read(path: string): Promise<string> {
     const f = this.getFile(path);
-    if (!f) throw new Error(`File not found: ${path}`);
+    if (!f) throw new Error(t('vault.store.fileNotFound', { path }));
     if (!f.node.isText) return new TextDecoder().decode(await this.readBinary(path));
     const live = this.liveDocs.get(path);
     if (live) return live.getText(YTEXT_FIELD).toString();
@@ -369,7 +370,7 @@ export class VaultStore extends Events {
     if (cached) return cached.text;
     const loaded = await this.fetchTexts([f.node.docId!]);
     const entry = loaded.get(f.node.docId!);
-    if (!entry) throw new Error(`No encryption key for ${path}`);
+    if (!entry) throw new Error(t('vault.store.noKeyFor', { path }));
     this.applyText(f, entry);
     return entry.text;
   }
@@ -436,7 +437,7 @@ export class VaultStore extends Events {
   /** Replace a note's content (minimal diff → one encrypted Yjs update). */
   async write(path: string, text: string): Promise<void> {
     const f = this.getFile(path);
-    if (!f?.node.docId) throw new Error(`File not found: ${path}`);
+    if (!f?.node.docId) throw new Error(t('vault.store.fileNotFound', { path }));
     if (!f.node.isText) {
       await this.writeBinary(path, new TextEncoder().encode(text));
       return;
@@ -454,9 +455,9 @@ export class VaultStore extends Events {
     // Always diff against the server's CURRENT state: a stale base would make
     // the CRDT merge duplicate text that changed elsewhere meanwhile.
     const fresh = (await this.fetchTexts([f.node.docId])).get(f.node.docId);
-    if (!fresh) throw new Error(`No encryption key for ${path}`);
+    if (!fresh) throw new Error(t('vault.store.noKeyFor', { path }));
     const key = await this.deps.getContentKey(f.node.docId);
-    if (!key) throw new Error(`No encryption key for ${path}`);
+    if (!key) throw new Error(t('vault.store.noKeyFor', { path }));
     const ytext = fresh.doc.getText(YTEXT_FIELD);
     const { pos, delCount, insStr } = computeTextDiff(ytext.toString(), text);
     if (delCount === 0 && !insStr) {
@@ -492,7 +493,7 @@ export class VaultStore extends Events {
     const hit = this.blobs.get(docId);
     if (hit && hit.at === node.updatedAt) return hit.bytes;
     const key = await this.deps.getContentKey(docId);
-    if (!key) throw new Error('No encryption key for this file');
+    if (!key) throw new Error(t('vault.store.noKeyForFile'));
     const b = await this.deps.authFetch<BlobContentDto>(`/documents/${docId}/blob`);
     const bytes = await e2.decryptBytes(key, e2.fromBase64(b.contentBase64), 'blob');
     // Keep big binaries (PDFs, books) out of the cache; images are re-used.
@@ -502,7 +503,7 @@ export class VaultStore extends Events {
 
   async readBinary(path: string): Promise<Uint8Array> {
     const f = this.getFile(path);
-    if (!f?.node.docId) throw new Error(`File not found: ${path}`);
+    if (!f?.node.docId) throw new Error(t('vault.store.fileNotFound', { path }));
     if (f.node.isText) return new TextEncoder().encode(await this.read(path));
     return this.readBlob(f.node);
   }
@@ -510,7 +511,7 @@ export class VaultStore extends Events {
   /** A blob: URL with the decrypted bytes (cached per file version). */
   async resourceUrl(path: string): Promise<string> {
     const f = this.getFile(path);
-    if (!f?.node.docId) throw new Error(`File not found: ${path}`);
+    if (!f?.node.docId) throw new Error(t('vault.store.fileNotFound', { path }));
     const hit = this.urls.get(f.node.docId);
     if (hit && hit.at === f.node.updatedAt) return hit.url;
     const bytes = await this.readBinary(path);
@@ -522,7 +523,7 @@ export class VaultStore extends Events {
 
   async writeBinary(path: string, bytes: Uint8Array): Promise<void> {
     const f = this.getFile(path);
-    if (!f?.node.docId) throw new Error(`File not found: ${path}`);
+    if (!f?.node.docId) throw new Error(t('vault.store.fileNotFound', { path }));
     await this.uploadBlob(f.node.docId, bytes, mimeFor(f));
     this.blobs.delete(f.node.docId);
     await this.deps.reloadTree();
@@ -530,7 +531,7 @@ export class VaultStore extends Events {
 
   private async uploadBlob(docId: string, bytes: Uint8Array, mime: string): Promise<void> {
     const key = await this.deps.getContentKey(docId);
-    if (!key) throw new Error('No encryption key for this file');
+    if (!key) throw new Error(t('vault.store.noKeyForFile'));
     const enc = await e2.encryptBytes(key, bytes, 'blob');
     await this.deps.authFetch(`/documents/${docId}/blob`, {
       method: 'PUT',
@@ -542,16 +543,16 @@ export class VaultStore extends Events {
   private parentIdFor(parentPath: string, inConfig = false): string {
     if (inConfig) {
       if (parentPath === '') {
-        if (!this.configRoot) throw new Error('No config folder');
+        if (!this.configRoot) throw new Error(t('vault.store.noConfigFolder'));
         return this.configRoot.id;
       }
       const n = this.configFolders.get(parentPath);
-      if (!n) throw new Error(`Folder not found: ${CONFIG_DIR}/${parentPath}`);
+      if (!n) throw new Error(t('vault.store.folderNotFound', { path: `${CONFIG_DIR}/${parentPath}` }));
       return n.id;
     }
     if (parentPath === '') return this.vaultId;
     const folder = this.foldersByPath.get(parentPath);
-    if (!folder?.node) throw new Error(`Folder not found: ${parentPath}`);
+    if (!folder?.node) throw new Error(t('vault.store.folderNotFound', { path: parentPath }));
     return folder.node.id;
   }
 
@@ -561,7 +562,7 @@ export class VaultStore extends Events {
       method: 'POST',
       body: { ...req, name: encryptedName },
     });
-    if (!node.docId) throw new Error('Server returned a node without docId');
+    if (!node.docId) throw new Error(t('vault.store.noDocId'));
     await this.deps.storeContentKey(node.docId, contentKey);
     await this.deps.keyForGrantees(node.docId, contentKey).catch(() => 0);
     return { node, key: contentKey };
@@ -575,7 +576,7 @@ export class VaultStore extends Events {
 
   /** Create a note (or any file) with initial content. */
   async create(path: string, content: string | Uint8Array = ''): Promise<VFile> {
-    if (this.getFile(path)) throw new Error('File already exists.');
+    if (this.getFile(path)) throw new Error(t('vault.store.fileExists'));
     const name = path.slice(path.lastIndexOf('/') + 1);
     const isText = typeof content === 'string' && isTextFileName(name);
     const parentPath = dirOf(path);
@@ -601,7 +602,7 @@ export class VaultStore extends Events {
     }
     await this.deps.reloadTree();
     const f = this.getFile(path);
-    if (!f) throw new Error('Created file did not appear');
+    if (!f) throw new Error(t('vault.store.createdMissing'));
     const entry = this.texts.get(node.docId!);
     if (entry) this.applyText(f, entry);
     return f;
@@ -609,14 +610,14 @@ export class VaultStore extends Events {
 
   async delete(path: string): Promise<void> {
     const e = this.getEntry(path);
-    if (!e?.node) throw new Error(`Not found: ${path}`);
+    if (!e?.node) throw new Error(t('vault.store.notFound', { path }));
     await this.deps.authFetch(`/nodes/${e.node.id}`, { method: 'DELETE' });
     await this.deps.reloadTree();
   }
 
   async rename(path: string, newPath: string): Promise<void> {
     const e = this.getEntry(path);
-    if (!e?.node?.docId) throw new Error(`Not found: ${path}`);
+    if (!e?.node?.docId) throw new Error(t('vault.store.notFound', { path }));
     const newName = newPath.slice(newPath.lastIndexOf('/') + 1);
     const body: { name?: string; parentId?: string } = {};
     if (newName !== e.name) body.name = await this.deps.encryptNameFor(e.node.docId, newName);

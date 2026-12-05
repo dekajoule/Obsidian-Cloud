@@ -10,6 +10,7 @@ import { livePreview as livePreviewExtension } from '../editor/livePreview';
 import { editorLivePreviewField } from '../obsidian/api/workspace';
 import { renderMarkdown } from '../markdown/render';
 import { pluginRegistry, type ViewMode } from '../obsidian/host';
+import { useT } from '../i18n';
 import type { VaultStore, VFile } from '../vault/VaultStore';
 
 interface Child {
@@ -52,6 +53,7 @@ export function NoteView({
   onEditorChange?: () => void;
   onOpenLink: (linktext: string, sourcePath: string, newLeaf: boolean) => void;
 }) {
+  const t = useT();
   const { user } = useAuth();
   const docId = file.node.docId as string;
   const { ydoc, ytext, provider, awareness, synced, keyState } = useYDoc(docId);
@@ -219,7 +221,7 @@ export function NoteView({
   if (keyState === 'locked' || keyState === 'no-key') {
     return (
       <div className="oc-empty">
-        <p>{keyState === 'locked' ? 'Verschlüsselung ist gesperrt.' : 'Kein Schlüssel für diese Notiz (nicht mit dir geteilt).'}</p>
+        <p>{keyState === 'locked' ? t('wsb.note.locked') : t('wsb.note.noKey')}</p>
       </div>
     );
   }
@@ -249,7 +251,7 @@ export function NoteView({
           tabSize={tabSize}
         />
       ) : (
-        <div className="oc-empty">Entschlüssele…</div>
+        <div className="oc-empty">{t('wsb.file.decrypting')}</div>
       )}
     </div>
   );

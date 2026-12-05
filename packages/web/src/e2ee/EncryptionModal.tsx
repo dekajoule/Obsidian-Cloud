@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useE2ee } from './E2eeContext';
 import { Modal } from '../components/Modal';
+import { useT } from '../i18n';
 
 export function EncryptionModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const { status, setup, unlock } = useE2ee();
   const isSetup = status === 'not-setup';
   const [passphrase, setPassphrase] = useState('');
@@ -13,11 +15,11 @@ export function EncryptionModal({ onClose }: { onClose: () => void }) {
   async function submit() {
     setError(null);
     if (passphrase.length < 8) {
-      setError('Use at least 8 characters.');
+      setError(t('e2ee.modal.tooShort'));
       return;
     }
     if (isSetup && passphrase !== confirm) {
-      setError('Passphrases do not match.');
+      setError(t('e2ee.modal.mismatch'));
       return;
     }
     setBusy(true);
@@ -26,7 +28,7 @@ export function EncryptionModal({ onClose }: { onClose: () => void }) {
       else await unlock(passphrase);
       onClose();
     } catch (e) {
-      setError(isSetup ? (e as Error).message : 'Wrong passphrase, or the stored key is corrupted.');
+      setError(isSetup ? (e as Error).message : t('e2ee.modal.wrongPassphrase'));
     } finally {
       setBusy(false);
     }
@@ -34,31 +36,33 @@ export function EncryptionModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title={isSetup ? 'Set up end-to-end encryption' : 'Unlock encryption'}
+      title={isSetup ? t('e2ee.modal.titleSetup') : t('e2ee.modal.titleUnlock')}
       onClose={onClose}
       footer={
         <>
           <button className="oc-btn" onClick={onClose}>
-            Cancel
+            {t('e2ee.modal.cancel')}
           </button>
           <button className="oc-btn oc-btn-accent" disabled={busy} onClick={() => void submit()}>
-            {busy ? 'Working…' : isSetup ? 'Set up' : 'Unlock'}
+            {busy ? t('e2ee.modal.working') : isSetup ? t('e2ee.modal.setup') : t('e2ee.modal.unlock')}
           </button>
         </>
       }
     >
       {isSetup ? (
         <p className="oc-faint">
-          Choose a separate <strong>encryption passphrase</strong>. It never leaves this device and
-          protects your private key. <strong>If you lose it, your encrypted data cannot be
-          recovered</strong> — not even by an admin.
+          {t('e2ee.modal.introSetup.a')}
+          <strong>{t('e2ee.modal.introSetup.b')}</strong>
+          {t('e2ee.modal.introSetup.c')}
+          <strong>{t('e2ee.modal.introSetup.d')}</strong>
+          {t('e2ee.modal.introSetup.e')}
         </p>
       ) : (
-        <p className="oc-faint">Enter your encryption passphrase to unlock your vault on this device.</p>
+        <p className="oc-faint">{t('e2ee.modal.introUnlock')}</p>
       )}
       {error && <div className="oc-error">{error}</div>}
       <div className="oc-field">
-        <label>Encryption passphrase</label>
+        <label>{t('e2ee.modal.passphrase')}</label>
         <input
           className="oc-input"
           type="password"
@@ -69,7 +73,7 @@ export function EncryptionModal({ onClose }: { onClose: () => void }) {
       </div>
       {isSetup && (
         <div className="oc-field">
-          <label>Confirm passphrase</label>
+          <label>{t('e2ee.modal.confirm')}</label>
           <input
             className="oc-input"
             type="password"

@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from './AuthContext';
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
+import { LanguageSelect } from '../i18n/LanguageSelect';
 
 export function LoginForm() {
   const { login } = useAuth();
+  const t = useT();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -31,16 +34,16 @@ export function LoginForm() {
           </span>
           Obsidian Cloud
         </div>
-        <div className="oc-login-sub">Sign in to your vault</div>
+        <div className="oc-login-sub">{t('auth.login.subtitle')}</div>
 
         {error && <div className="oc-error">{error}</div>}
 
         <div className="oc-field">
-          <label>Username or email</label>
+          <label>{t('auth.login.username')}</label>
           <input className="oc-input" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
         </div>
         <div className="oc-field">
-          <label>Password</label>
+          <label>{t('auth.login.password')}</label>
           <input
             className="oc-input"
             type="password"
@@ -50,8 +53,11 @@ export function LoginForm() {
           />
         </div>
         <button className="oc-btn oc-btn-accent" type="submit" disabled={busy} style={{ width: '100%', marginTop: 6 }}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? t('auth.login.busy') : t('auth.login.submit')}
         </button>
+        <div className="oc-field" style={{ marginTop: 12 }}>
+          <LanguageSelect />
+        </div>
       </form>
     </div>
   );

@@ -5,13 +5,21 @@ import { useAuth } from '../auth/AuthContext';
 import { useE2ee, useDecryptedName } from '../e2ee/E2eeContext';
 import { aclApi, usersApi, treeApi } from '../api/endpoints';
 import { Modal } from '../components/Modal';
+import { useT } from '../i18n';
+import type { Key } from '../i18n';
 
-const CAP_LABEL: Record<Capability, string> = {
-  read: 'Read',
-  create: 'Create',
-  edit: 'Edit',
-  delete: 'Delete',
-  share: 'Share',
+const CAP_KEY: Record<Capability, Key> = {
+  read: 'acl.cap.read',
+  create: 'acl.cap.create',
+  edit: 'acl.cap.edit',
+  delete: 'acl.cap.delete',
+  share: 'acl.cap.share',
+};
+
+const ROLE_KEY: Record<Role, Key> = {
+  viewer: 'acl.role.viewer',
+  editor: 'acl.role.editor',
+  owner: 'acl.role.owner',
 };
 
 /** docIds of the documents (text + binary) within (and including) a node's subtree. */
@@ -23,6 +31,7 @@ function subtreeDocIds(node: TreeNodeDto, all: TreeNodeDto[]): string[] {
 }
 
 export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => void }) {
+  const t = useT();
   const { authFetch } = useAuth();
   const { status: e2eeStatus, shareDocuments, revokeDocuments, publicKeyInfo, trustPublicKey } =
     useE2ee();
@@ -75,7 +84,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
     void tree
       .getTree()
       .then((r) => setAllNodes(r.nodes))
-      .catch(() => setError('Could not load the folder tree — close and reopen this dialog.'));
+      .catch(() => setError(t('acl.error.treeLoad')));
   }, [reload, usersClient, tree]);
 
   function toggleCap(c: Capability) {
@@ -92,7 +101,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
   async function grant() {
     if (!pickUser || selected.length === 0 || !allNodes) return;
     if (keyInfo?.state === 'changed') {
-      setError("This user's encryption key changed — verify and trust the new key before sharing.");
+      setError(t('acl.error.keyChanged'));
       return;
     }
     setBusy(true);
@@ -101,14 +110,15 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
       await acl.set(node.id, { userId: pickUser, capabilities: selected });
       const docIds = subtreeDocIds(node, allNodes);
       if (docIds.length === 0) {
-        setShareMsg('Access granted.');
+        setShareMsg(t('acl.granted'));
       } else if (e2eeStatus !== 'unlocked') {
-        setShareMsg('Access granted — unlock encryption to share the note keys, then grant again.');
+        setShareMsg(t('acl.grantedLocked'));
       } else {
         const { shared, skipped } = await shareDocuments(docIds, pickUser);
         setShareMsg(
-          `Access granted; shared keys for ${shared} note(s)` +
-            (skipped ? `, ${skipped} skipped (you have no key for them).` : '.'),
+          skipped
+            ? t('acl.grantedSharedSkipped', { shared, skipped })
+            : t('acl.grantedShared', { shared }),
         );
       }
       setPickUser('');
@@ -137,7 +147,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
   }
 
   return (
-    <Modal title={`Share “${nodeName || '/'}”`} onClose={onClose}>
+    <Modal title={t('acl.title', { name: nodeName || '/' })} onClose={onClose}>
       {error && <div className="oc-error">{error}</div>}
       {shareMsg && (
         <div
@@ -165,14 +175,14 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
               <td>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                   {e.capabilities.map((c) => (
-                    <span key={c} className="oc-badge">{c}</span>
+                    <span key={c} className="oc-badge">{t(CAP_KEY[c])}</span>
                   ))}
                 </div>
               </td>
               <td style={{ width: 80 }}>
                 <div className="oc-row-actions">
                   <button className="oc-btn oc-btn-sm oc-btn-danger" onClick={() => void revoke(e.userId)}>
-                    Remove
+                    {t('acl.remove')}
                   </button>
                 </div>
               </td>
@@ -181,7 +191,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
           {data && data.entries.length === 0 && (
             <tr>
               <td colSpan={3} className="oc-faint">
-                No direct grants. Access may be inherited from a parent folder.
+                {t('acl.noGrants')}
               </td>
             </tr>
           )}
@@ -190,9 +200,9 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
 
       <div style={{ marginTop: 18, borderTop: '1px solid var(--oc-border)', paddingTop: 14 }}>
         <div className="oc-field">
-          <label>User</label>
+          <label>{t('acl.user')}</label>
           <select className="oc-select" value={pickUser} onChange={(e) => setPickUser(e.target.value)}>
-            <option value="">Select user…</option>
+            <option value="">{t('acl.selectUser')}</option>
             {allUsers.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.displayName} ({u.email})
@@ -201,17 +211,15 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
           </select>
           {keyInfo && (
             <div style={{ fontSize: 12, marginTop: 6 }}>
-              <span className="oc-faint">Key fingerprint: </span>
+              <span className="oc-faint">{t('acl.keyFingerprint')}</span>
               <code>{keyInfo.fingerprint}</code>
               {keyInfo.state === 'new' && (
-                <span className="oc-faint"> · new — verify it with them out of band</span>
+                <span className="oc-faint">{t('acl.keyNew')}</span>
               )}
-              {keyInfo.state === 'trusted' && <span className="oc-faint"> · trusted ✓</span>}
+              {keyInfo.state === 'trusted' && <span className="oc-faint">{t('acl.keyTrusted')}</span>}
               {keyInfo.state === 'changed' && (
                 <div className="oc-error" style={{ marginTop: 6 }}>
-                  This key changed since you last shared with this user. If you did not expect that,
-                  it may be a server key-substitution attack — confirm the fingerprint with them
-                  before trusting it.
+                  {t('acl.keyChangedWarning')}
                   <div style={{ marginTop: 6 }}>
                     <button
                       className="oc-btn oc-btn-sm oc-btn-danger"
@@ -220,7 +228,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
                         setKeyInfo({ ...keyInfo, state: 'trusted' });
                       }}
                     >
-                      Trust this key
+                      {t('acl.trustKey')}
                     </button>
                   </div>
                 </div>
@@ -230,7 +238,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
         </div>
 
         <div className="oc-field">
-          <label>Permissions</label>
+          <label>{t('acl.permissions')}</label>
           <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
             {ROLES.map((r: Role) => (
               <button
@@ -238,7 +246,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
                 className={`oc-btn oc-btn-sm${matchesRolePreset(selected, r) ? ' oc-btn-accent' : ''}`}
                 onClick={() => setCaps(new Set(capabilitiesForRole(r)))}
               >
-                {r}
+                {t(ROLE_KEY[r])}
               </button>
             ))}
           </div>
@@ -251,7 +259,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
                   disabled={c === 'read'}
                   onChange={() => toggleCap(c)}
                 />
-                {CAP_LABEL[c]}
+                {t(CAP_KEY[c])}
               </label>
             ))}
           </div>
@@ -262,7 +270,7 @@ export function AclPanel({ node, onClose }: { node: TreeNodeDto; onClose: () => 
           disabled={!pickUser || busy || !allNodes || keyInfo?.state === 'changed'}
           onClick={() => void grant()}
         >
-          {busy ? 'Working…' : allNodes ? 'Grant access' : 'Loading…'}
+          {busy ? t('acl.working') : allNodes ? t('acl.grant') : t('common.loading')}
         </button>
       </div>
     </Modal>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AuthConfigDto } from '@oc/shared';
 import { useAuth } from '../auth/AuthContext';
 import { authConfigApi } from '../api/endpoints';
+import { useT } from '../i18n';
 
 type LdapText =
   | 'url'
@@ -24,6 +25,7 @@ interface LdapForm {
 }
 
 export function AdminAuthConfig() {
+  const t = useT();
   const { authFetch } = useAuth();
   const api = useMemo(() => authConfigApi(authFetch), [authFetch]);
 
@@ -86,7 +88,7 @@ export function AdminAuthConfig() {
       });
       setBindSet(updated.ldap.bindCredentialsSet);
       setBindCredentials('');
-      setMsg('Configuration saved.');
+      setMsg(t('admin.auth.saved'));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -94,7 +96,7 @@ export function AdminAuthConfig() {
     }
   }
 
-  if (!cfg) return <p className="oc-faint">Loading…</p>;
+  if (!cfg) return <p className="oc-faint">{t('common.loading')}</p>;
 
   const textField = (label: string, key: LdapText, placeholder?: string) => (
     <div className="oc-field">
@@ -110,32 +112,29 @@ export function AdminAuthConfig() {
 
   return (
     <>
-      <h2 className="oc-section-title">Authentication</h2>
-      <p className="oc-faint">
-        Choose which sign-in providers are enabled and configure the LDAP / Active Directory
-        connection. Local password login is always available so an admin can sign in.
-      </p>
+      <h2 className="oc-section-title">{t('admin.auth.title')}</h2>
+      <p className="oc-faint">{t('admin.auth.intro')}</p>
       {error && <div className="oc-error">{error}</div>}
       {msg && <div style={{ color: 'var(--oc-green)', margin: '6px 0' }}>{msg}</div>}
 
       <div className="oc-field">
-        <label>Providers</label>
+        <label>{t('admin.auth.providers')}</label>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: 0.7 }}>
-          <input type="checkbox" checked disabled /> Local (password) — always on
+          <input type="checkbox" checked disabled /> {t('admin.auth.providerLocal')}
         </label>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
           <input type="checkbox" checked={ldapEnabled} onChange={(e) => setLdapEnabled(e.target.checked)} />{' '}
-          LDAP / Active Directory
+          {t('admin.auth.providerLdap')}
         </label>
       </div>
 
-      <h3 style={{ marginTop: 18, marginBottom: 6 }}>LDAP / Active Directory</h3>
-      {textField('Server URL', 'url', 'ldap://host:389 or ldaps://host:636')}
-      {textField('Bind DN (service account)', 'bindDn', 'cn=admin,dc=example,dc=org')}
+      <h3 style={{ marginTop: 18, marginBottom: 6 }}>{t('admin.auth.providerLdap')}</h3>
+      {textField(t('admin.auth.serverUrl'), 'url', t('admin.auth.serverUrlPlaceholder'))}
+      {textField(t('admin.auth.bindDn'), 'bindDn', 'cn=admin,dc=example,dc=org')}
       <div className="oc-field">
         <label>
-          Bind password{' '}
-          {bindSet && <span className="oc-faint">(stored — leave empty to keep current)</span>}
+          {t('admin.auth.bindPassword')}{' '}
+          {bindSet && <span className="oc-faint">{t('admin.auth.bindPasswordStored')}</span>}
         </label>
         <input
           className="oc-input"
@@ -145,18 +144,18 @@ export function AdminAuthConfig() {
           onChange={(e) => setBindCredentials(e.target.value)}
         />
       </div>
-      {textField('Search base', 'searchBase', 'ou=people,dc=example,dc=org')}
-      {textField('Search filter', 'searchFilter', '(uid={{username}})')}
-      {textField('Email attribute', 'attrEmail', 'mail')}
-      {textField('Display-name attribute', 'attrDisplayName', 'cn')}
-      {textField('Admin group DN (optional)', 'adminGroup')}
+      {textField(t('admin.auth.searchBase'), 'searchBase', 'ou=people,dc=example,dc=org')}
+      {textField(t('admin.auth.searchFilter'), 'searchFilter', '(uid={{username}})')}
+      {textField(t('admin.auth.attrEmail'), 'attrEmail', 'mail')}
+      {textField(t('admin.auth.attrDisplayName'), 'attrDisplayName', 'cn')}
+      {textField(t('admin.auth.adminGroup'), 'adminGroup')}
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 16px' }}>
         <input type="checkbox" checked={ldap.tls} onChange={(e) => setLdap({ ...ldap, tls: e.target.checked })} />{' '}
-        Use StartTLS
+        {t('admin.auth.startTls')}
       </label>
 
       <button className="oc-btn oc-btn-accent" disabled={busy} onClick={() => void save()}>
-        {busy ? 'Saving…' : 'Save configuration'}
+        {busy ? t('admin.auth.saving') : t('admin.auth.save')}
       </button>
     </>
   );

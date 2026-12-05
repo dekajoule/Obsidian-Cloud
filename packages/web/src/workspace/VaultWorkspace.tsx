@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorView } from '@codemirror/view';
 import type { TreeNodeDto } from '@oc/shared';
+import { useLang, useT } from '../i18n';
 import { useStoreVersion } from '../vault/VaultContext';
 import { useAuth } from '../auth/AuthContext';
 import type { VaultStore } from '../vault/VaultStore';
@@ -70,6 +71,8 @@ export function VaultWorkspace({
   vaultSwitcher: React.ReactNode;
   onError: (msg: string) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   useStoreVersion(store, ['tree']);
   const [tabs, setTabs] = useState<Tab[]>(() => {
     const fromHash = pathFromHash(store.vaultId);
@@ -206,7 +209,7 @@ export function VaultWorkspace({
         return;
       }
       // Unresolved link: offer to create the note (like Obsidian does on click).
-      if (!window.confirm(`„${path}“ existiert noch nicht. Jetzt anlegen?`)) return;
+      if (!window.confirm(t('ws.workspace.confirmCreate', { name: path }))) return;
       const folder = sourcePath.includes('/') ? sourcePath.slice(0, sourcePath.lastIndexOf('/')) : '';
       const newPath = `${path.includes('/') ? '' : folder ? `${folder}/` : ''}${path}${/\.\w+$/.test(path) ? '' : '.md'}`;
       store
@@ -214,7 +217,7 @@ export function VaultWorkspace({
         .then(() => openFile(newPath, { newLeaf, mode: 'source' }))
         .catch((e) => onError((e as Error).message));
     },
-    [store, openFile, activeId, updateTab, onError],
+    [store, openFile, activeId, updateTab, onError, t],
   );
 
   useEffect(() => {
@@ -262,14 +265,14 @@ export function VaultWorkspace({
 
   const newNote = useCallback(() => {
     const folder = activeFile?.parentPath ?? '';
-    let name = 'Unbenannt';
-    for (let i = 1; store.getFile(`${folder ? `${folder}/` : ''}${name}.md`); i++) name = `Unbenannt ${i}`;
+    let name = t('ws.workspace.untitled');
+    for (let i = 1; store.getFile(`${folder ? `${folder}/` : ''}${name}.md`); i++) name = t('ws.workspace.untitledN', { n: i });
     const path = `${folder ? `${folder}/` : ''}${name}.md`;
     store
       .create(path, '')
       .then(() => openFile(path, { mode: 'source' }))
       .catch((e) => onError((e as Error).message));
-  }, [activeFile, store, openFile, onError]);
+  }, [activeFile, store, openFile, onError, t]);
 
   // ── WorkspaceHost for the plugin API ───────────────────────────────────────
   const stateRef = useRef({ active, openFile, openLinkText, setRenderNonce });
@@ -418,19 +421,19 @@ export function VaultWorkspace({
   const commandItems = useMemo<PaletteItem[]>(() => {
     if (palette !== 'commands') return [];
     const builtin: PaletteItem[] = [
-      { id: 'oc:switcher', title: 'Schnellwechsler: Datei öffnen', note: '⌘O', run: () => setTimeout(() => setPalette('switcher'), 0) },
-      { id: 'oc:search', title: 'Suche: Im Vault suchen', note: '⌘⇧F', run: () => { setLeft('search'); setLeftOpen(true); } },
-      { id: 'oc:toggle', title: 'Lese-/Bearbeitungsmodus umschalten', note: '⌘E', run: toggleMode },
-      { id: 'oc:toggle-source', title: 'Live Preview / Quelltextmodus umschalten', run: toggleSource },
-      { id: 'oc:toggle-readable', title: `Lesbare Zeilenlänge ${prefs.readableLineLength ? 'ausschalten' : 'einschalten'}`, run: toggleReadable },
-      { id: 'oc:settings', title: 'Einstellungen öffnen', note: '⌘,', run: () => setSettingsTab('editor') },
-      { id: 'oc:new', title: 'Neue Notiz erstellen', note: '⌘⌥N', run: newNote },
-      { id: 'oc:back', title: 'Navigation: Zurück', run: goBack },
-      { id: 'oc:forward', title: 'Navigation: Vorwärts', run: goForward },
-      { id: 'oc:outline', title: 'Gliederung anzeigen', run: () => { setRight('outline'); setRightOpen(true); } },
-      { id: 'oc:backlinks', title: 'Backlinks anzeigen', run: () => { setRight('backlinks'); setRightOpen(true); } },
-      { id: 'oc:plugins', title: 'Community-Plugins: Einstellungen', run: () => setShowPluginSettings(true) },
-      { id: 'oc:reindex', title: 'Vault neu indizieren', run: () => void store.refreshAllNotes() },
+      { id: 'oc:switcher', title: t('ws.workspace.cmd.switcher'), note: '⌘O', run: () => setTimeout(() => setPalette('switcher'), 0) },
+      { id: 'oc:search', title: t('ws.workspace.cmd.search'), note: '⌘⇧F', run: () => { setLeft('search'); setLeftOpen(true); } },
+      { id: 'oc:toggle', title: t('ws.workspace.cmd.toggleMode'), note: '⌘E', run: toggleMode },
+      { id: 'oc:toggle-source', title: t('ws.workspace.cmd.toggleSource'), run: toggleSource },
+      { id: 'oc:toggle-readable', title: t(prefs.readableLineLength ? 'ws.workspace.cmd.readableOff' : 'ws.workspace.cmd.readableOn'), run: toggleReadable },
+      { id: 'oc:settings', title: t('ws.workspace.cmd.settings'), note: '⌘,', run: () => setSettingsTab('editor') },
+      { id: 'oc:new', title: t('ws.workspace.cmd.newNote'), note: '⌘⌥N', run: newNote },
+      { id: 'oc:back', title: t('ws.workspace.cmd.back'), run: goBack },
+      { id: 'oc:forward', title: t('ws.workspace.cmd.forward'), run: goForward },
+      { id: 'oc:outline', title: t('ws.workspace.cmd.outline'), run: () => { setRight('outline'); setRightOpen(true); } },
+      { id: 'oc:backlinks', title: t('ws.workspace.cmd.backlinks'), run: () => { setRight('backlinks'); setRightOpen(true); } },
+      { id: 'oc:plugins', title: t('ws.workspace.cmd.plugins'), run: () => setShowPluginSettings(true) },
+      { id: 'oc:reindex', title: t('ws.workspace.cmd.reindex'), run: () => void store.refreshAllNotes() },
     ];
     const fromPlugins: PaletteItem[] = [...pluginRegistry.commands.values()]
       .filter((c) => {
@@ -452,7 +455,7 @@ export function VaultWorkspace({
         },
       }));
     return [...builtin, ...fromPlugins].sort((a, b) => a.title.localeCompare(b.title));
-  }, [palette, toggleMode, toggleSource, toggleReadable, prefs.readableLineLength, newNote, goBack, goForward, store, onError]);
+  }, [palette, toggleMode, toggleSource, toggleReadable, prefs.readableLineLength, newNote, goBack, goForward, store, onError, t]);
 
   // ── render ─────────────────────────────────────────────────────────────────
   const outlineJump = (heading: string): void => {
@@ -475,21 +478,22 @@ export function VaultWorkspace({
   const isSource = active.source ?? !prefs.livePreview;
   const viewMenuItems = (): MenuItem[] => [
     active.mode === 'preview'
-      ? { label: 'Bearbeiten', icon: 'edit', onClick: toggleMode }
-      : { label: 'Lesemodus', icon: 'book-open', onClick: toggleMode },
+      ? { label: t('ws.workspace.menu.edit'), icon: 'edit', onClick: toggleMode }
+      : { label: t('ws.workspace.menu.reading'), icon: 'book-open', onClick: toggleMode },
     {
-      label: active.mode === 'source' && !isSource ? 'Quelltextmodus' : 'Live Preview',
+      label: active.mode === 'source' && !isSource ? t('ws.workspace.menu.source') : t('ws.workspace.menu.livePreview'),
       icon: active.mode === 'source' && !isSource ? 'code-2' : 'eye',
       onClick: () =>
         active.mode === 'source' ? toggleSource() : updateTab(activeId, (t) => ({ ...t, mode: 'source', source: false })),
     },
     {
-      label: prefs.readableLineLength ? 'Volle Fensterbreite nutzen' : 'Lesbare Zeilenlänge',
+      label: prefs.readableLineLength ? t('ws.workspace.menu.fullWidth') : t('ws.workspace.menu.readable'),
       icon: 'text-select',
       onClick: toggleReadable,
     },
-    { label: 'Editor-Einstellungen…', icon: 'settings', onClick: () => setSettingsTab('editor') },
+    { label: t('ws.workspace.menu.editorSettings'), icon: 'settings', onClick: () => setSettingsTab('editor') },
   ];
+  const newTabTitle = t('ws.workspace.newTab');
   const pluginView = active.viewType ? pluginRegistry.views.get(active.viewType) : undefined;
   const ribbon = [...pluginRegistry.ribbonIcons.values()];
   const words = activeFile?.extension === 'md' ? (store.cachedText(activeFile.path) ?? '').split(/\s+/).filter(Boolean).length : 0;
@@ -497,19 +501,19 @@ export function VaultWorkspace({
   return (
     <div className={`oc-vault-workspace${leftOpen ? '' : ' is-left-collapsed'}${rightOpen ? '' : ' is-right-collapsed'}`}>
       <div className="workspace-ribbon side-dock-ribbon mod-left">
-        <button className={`side-dock-ribbon-action${left === 'files' && leftOpen ? ' is-active' : ''}`} title="Dateien" onClick={() => { setLeft('files'); setLeftOpen(left !== 'files' || !leftOpen); }}>
+        <button className={`side-dock-ribbon-action${left === 'files' && leftOpen ? ' is-active' : ''}`} title={t('ws.workspace.ribbon.files')} onClick={() => { setLeft('files'); setLeftOpen(left !== 'files' || !leftOpen); }}>
           <LIcon name="folder" size={18} />
         </button>
-        <button className={`side-dock-ribbon-action${left === 'search' && leftOpen ? ' is-active' : ''}`} title="Suche (⌘⇧F)" onClick={() => { setLeft('search'); setLeftOpen(left !== 'search' || !leftOpen); }}>
+        <button className={`side-dock-ribbon-action${left === 'search' && leftOpen ? ' is-active' : ''}`} title={t('ws.workspace.ribbon.search')} onClick={() => { setLeft('search'); setLeftOpen(left !== 'search' || !leftOpen); }}>
           <LIcon name="search" size={18} />
         </button>
-        <button className={`side-dock-ribbon-action${left === 'bookmarks' && leftOpen ? ' is-active' : ''}`} title="Lesezeichen" onClick={() => { setLeft('bookmarks'); setLeftOpen(left !== 'bookmarks' || !leftOpen); }}>
+        <button className={`side-dock-ribbon-action${left === 'bookmarks' && leftOpen ? ' is-active' : ''}`} title={t('ws.workspace.ribbon.bookmarks')} onClick={() => { setLeft('bookmarks'); setLeftOpen(left !== 'bookmarks' || !leftOpen); }}>
           <LIcon name="bookmark" size={18} />
         </button>
-        <button className="side-dock-ribbon-action" title="Schnellwechsler (⌘O)" onClick={() => setPalette('switcher')}>
+        <button className="side-dock-ribbon-action" title={t('ws.workspace.ribbon.switcher')} onClick={() => setPalette('switcher')}>
           <LIcon name="file-text" size={18} />
         </button>
-        <button className="side-dock-ribbon-action" title="Befehlspalette (⌘P)" onClick={() => setPalette('commands')}>
+        <button className="side-dock-ribbon-action" title={t('ws.workspace.ribbon.commands')} onClick={() => setPalette('commands')}>
           <LIcon name="terminal" size={18} />
         </button>
         {ribbon.map((r) => (
@@ -518,10 +522,10 @@ export function VaultWorkspace({
           </button>
         ))}
         <span className="oc-ribbon-spacer" />
-        <button className="side-dock-ribbon-action" title="Community-Plugins" onClick={() => setShowPluginSettings(true)}>
+        <button className="side-dock-ribbon-action" title={t('ws.workspace.ribbon.plugins')} onClick={() => setShowPluginSettings(true)}>
           <LIcon name="plug-zap" size={18} />
         </button>
-        <button className="side-dock-ribbon-action" title="Einstellungen (⌘,)" onClick={() => setSettingsTab('editor')}>
+        <button className="side-dock-ribbon-action" title={t('ws.workspace.ribbon.settings')} onClick={() => setSettingsTab('editor')}>
           <LIcon name="settings" size={18} />
         </button>
       </div>
@@ -556,13 +560,13 @@ export function VaultWorkspace({
 
       <div className="workspace-split mod-root oc-center">
         <div className="workspace-tab-header-container">
-          <button className="clickable-icon oc-tab-nav" title="Linke Seitenleiste" onClick={() => setLeftOpen((o) => !o)}>
+          <button className="clickable-icon oc-tab-nav" title={t('ws.workspace.leftSidebar')} onClick={() => setLeftOpen((o) => !o)}>
             <LIcon name="panel-left" size={16} />
           </button>
           <div className="workspace-tab-header-container-inner">
             {tabs.map((t) => {
               const f = t.path ? store.getFile(t.path) : null;
-              const title = t.viewType ? (pluginRegistry.views.get(t.viewType)?.displayText?.() ?? t.viewType) : f ? f.basename : t.path ? t.path.split('/').pop() : 'Neuer Tab';
+              const title = t.viewType ? (pluginRegistry.views.get(t.viewType)?.displayText?.() ?? t.viewType) : f ? f.basename : t.path ? t.path.split('/').pop() : newTabTitle;
               return (
                 <div
                   key={t.id}
@@ -584,13 +588,13 @@ export function VaultWorkspace({
                 </div>
               );
             })}
-            <button className="clickable-icon oc-tab-new" title="Neuer Tab" onClick={() => { const t = newTab(null); setTabs((ts) => [...ts, t]); setActiveId(t.id); }}>
+            <button className="clickable-icon oc-tab-new" title={t('ws.workspace.newTab')} onClick={() => { const t = newTab(null); setTabs((ts) => [...ts, t]); setActiveId(t.id); }}>
               <LIcon name="plus" size={15} />
             </button>
           </div>
           <button
             className="clickable-icon oc-tab-nav"
-            title="Rechte Seitenleiste"
+            title={t('ws.workspace.rightSidebar')}
             onClick={() => {
               setRightOpen((o) => !o);
               if (narrow()) setLeftOpen(false);
@@ -602,10 +606,10 @@ export function VaultWorkspace({
 
         <div className="view-header">
           <div className="view-header-nav-buttons">
-            <button className="clickable-icon" disabled={!active.back.length} onClick={goBack} title="Zurück">
+            <button className="clickable-icon" disabled={!active.back.length} onClick={goBack} title={t('ws.workspace.back')}>
               <LIcon name="arrow-left" size={16} />
             </button>
-            <button className="clickable-icon" disabled={!active.forward.length} onClick={goForward} title="Vorwärts">
+            <button className="clickable-icon" disabled={!active.forward.length} onClick={goForward} title={t('ws.workspace.forward')}>
               <LIcon name="arrow-right" size={16} />
             </button>
           </div>
@@ -624,14 +628,14 @@ export function VaultWorkspace({
           </div>
           <div className="view-actions">
             {activeFile?.extension === 'md' && (
-              <button className="clickable-icon view-action" title={active.mode === 'preview' ? 'Bearbeiten (⌘E)' : 'Lesen (⌘E)'} onClick={toggleMode}>
+              <button className="clickable-icon view-action" title={active.mode === 'preview' ? t('ws.workspace.editShortcut') : t('ws.workspace.readShortcut')} onClick={toggleMode}>
                 <LIcon name={active.mode === 'preview' ? 'edit' : 'book-open'} size={16} />
               </button>
             )}
             {activeFile?.extension === 'md' && (
               <button
                 className="clickable-icon view-action"
-                title="Weitere Optionen"
+                title={t('ws.workspace.moreOptions')}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
                   setViewMenu({ x: Math.max(8, r.right - 240), y: r.bottom + 4 });
@@ -671,14 +675,14 @@ export function VaultWorkspace({
           ) : (
             <div className="oc-empty empty-state">
               {active.path ? (
-                <p>„{active.path}“ wurde nicht gefunden.</p>
+                <p>{t('ws.workspace.notFound', { path: active.path })}</p>
               ) : (
                 <>
                   <div className="empty-state-title">{store.vaultName}</div>
                   <div className="empty-state-action-list">
-                    <div className="empty-state-action" onClick={() => setPalette('switcher')}>Datei öffnen (⌘O)</div>
-                    <div className="empty-state-action" onClick={newNote}>Neue Notiz (⌘⌥N)</div>
-                    <div className="empty-state-action" onClick={() => setPalette('commands')}>Befehlspalette (⌘P)</div>
+                    <div className="empty-state-action" onClick={() => setPalette('switcher')}>{t('ws.workspace.empty.open')}</div>
+                    <div className="empty-state-action" onClick={newNote}>{t('ws.workspace.empty.new')}</div>
+                    <div className="empty-state-action" onClick={() => setPalette('commands')}>{t('ws.workspace.empty.commands')}</div>
                   </div>
                 </>
               )}
@@ -690,10 +694,10 @@ export function VaultWorkspace({
       {rightOpen && (
         <div className="workspace-split mod-right-split oc-right">
           <div className="nav-header oc-right-tabs">
-            <button className={`clickable-icon${right === 'outline' ? ' is-active' : ''}`} title="Gliederung" onClick={() => setRight('outline')}>
+            <button className={`clickable-icon${right === 'outline' ? ' is-active' : ''}`} title={t('ws.workspace.outline')} onClick={() => setRight('outline')}>
               <LIcon name="list-tree" size={16} />
             </button>
-            <button className={`clickable-icon${right === 'backlinks' ? ' is-active' : ''}`} title="Backlinks" onClick={() => setRight('backlinks')}>
+            <button className={`clickable-icon${right === 'backlinks' ? ' is-active' : ''}`} title={t('ws.workspace.backlinks')} onClick={() => setRight('backlinks')}>
               <LIcon name="link" size={16} />
             </button>
           </div>
@@ -710,17 +714,17 @@ export function VaultWorkspace({
           <StatusItem key={id} el={el} />
         ))}
         {trust.kind === 'restricted' && (
-          <span className="status-bar-item is-clickable" onClick={reset} title="Plugins dieses Vaults sind deaktiviert">
-            Eingeschränkter Modus
+          <span className="status-bar-item is-clickable" onClick={reset} title={t('ws.workspace.restrictedTitle')}>
+            {t('ws.workspace.restricted')}
           </span>
         )}
-        {!store.indexed && <span className="status-bar-item">Indiziere…</span>}
-        {activeFile?.extension === 'md' && <span className="status-bar-item">{words.toLocaleString('de-DE')} Wörter</span>}
+        {!store.indexed && <span className="status-bar-item">{t('ws.workspace.indexing')}</span>}
+        {activeFile?.extension === 'md' && <span className="status-bar-item">{t('ws.workspace.words', { n: words.toLocaleString(lang) })}</span>}
       </div>
 
       {palette === 'switcher' && (
         <Palette
-          placeholder="Datei suchen…"
+          placeholder={t('ws.workspace.palette.file')}
           items={switcherItems}
           onClose={() => setPalette(null)}
           onCreate={(q) => {
@@ -729,7 +733,7 @@ export function VaultWorkspace({
           }}
         />
       )}
-      {palette === 'commands' && <Palette placeholder="Befehl ausführen…" items={commandItems} onClose={() => setPalette(null)} />}
+      {palette === 'commands' && <Palette placeholder={t('ws.workspace.palette.command')} items={commandItems} onClose={() => setPalette(null)} />}
       {settingsTab && (
         <PluginSettings
           initialTab={settingsTab}
@@ -752,19 +756,16 @@ export function VaultWorkspace({
         <div className="modal-container">
           <div className="modal-bg" />
           <div className="modal oc-trust-modal">
-            <div className="modal-title">Community-Plugins dieses Vaults aktivieren?</div>
+            <div className="modal-title">{t('ws.workspace.trust.title')}</div>
             <div className="modal-content">
-              <p>
-                Dieser Vault enthält Community-Plugins. Plugins laufen mit vollem Zugriff auf deine entschlüsselten
-                Notizen – genau wie in der Obsidian-App. Aktiviere sie nur, wenn du ihnen vertraust.
-              </p>
-              <p className="oc-faint">Neu oder geändert: {trust.changed.join(', ')}</p>
+              <p>{t('ws.workspace.trust.body')}</p>
+              <p className="oc-faint">{t('ws.workspace.trust.changed', { files: trust.changed.join(', ') })}</p>
             </div>
             <div className="modal-button-container">
               <button className="mod-cta" onClick={accept}>
-                Vertrauen &amp; aktivieren
+                {t('ws.workspace.trust.accept')}
               </button>
-              <button onClick={restrict}>Eingeschränkter Modus</button>
+              <button onClick={restrict}>{t('ws.workspace.restricted')}</button>
             </div>
           </div>
         </div>

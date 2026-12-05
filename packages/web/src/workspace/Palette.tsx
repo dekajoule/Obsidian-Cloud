@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useT } from '../i18n';
 import { fuzzySort, type FuzzyMatch } from './fuzzy';
 
 /** Highlight the fuzzy-matched characters. */
@@ -41,6 +42,7 @@ export function Palette({
   /** Offer "create <query>" when nothing matches exactly (quick switcher). */
   onCreate?: (query: string) => void;
 }) {
+  const t = useT();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -112,11 +114,11 @@ export function Palette({
               onClick={() => choose(results.length)}
             >
               <div className="suggestion-content">
-                <div className="suggestion-title">„{q.trim()}“ erstellen</div>
+                <div className="suggestion-title">{t('ws.palette.create', { name: q.trim() })}</div>
               </div>
             </div>
           )}
-          {total === 0 && <div className="suggestion-empty">{emptyText ?? 'Keine Treffer.'}</div>}
+          {total === 0 && <div className="suggestion-empty">{emptyText ?? t('ws.palette.empty')}</div>}
         </div>
       </div>
     </div>

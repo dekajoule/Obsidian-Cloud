@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { pluginRegistry } from '../obsidian/host';
+import { useT } from '../i18n';
 import type { VaultStore, VFile } from '../vault/VaultStore';
 
 const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
@@ -14,6 +15,7 @@ const HTML = new Set(['html', 'htm', 'xhtml']);
  * sandboxed HTML and plain text are shown natively.
  */
 export function FileView({ store, file }: { store: VaultStore; file: VFile }) {
+  const t = useT();
   const hostRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
@@ -67,13 +69,13 @@ export function FileView({ store, file }: { store: VaultStore; file: VFile }) {
   if (error) return <div className="oc-empty">{error}</div>;
   if (pluginView) return <div ref={hostRef} className="view-content oc-plugin-view" />;
   if (HTML.has(ext)) {
-    if (text === null) return <div className="oc-empty">Entschlüssele…</div>;
+    if (text === null) return <div className="oc-empty">{t('wsb.file.decrypting')}</div>;
     // Scripts never run: no allow-scripts in the sandbox (the page holds the
     // decrypted vault keys — untrusted HTML must not touch it).
     return <iframe className="oc-html-view" sandbox="" srcDoc={text} title={file.name} />;
   }
   if (TEXT.has(ext)) {
-    if (text === null) return <div className="oc-empty">Entschlüssele…</div>;
+    if (text === null) return <div className="oc-empty">{t('wsb.file.decrypting')}</div>;
     let shown = text;
     if (ext === 'json' || ext === 'canvas') {
       try {
@@ -88,7 +90,7 @@ export function FileView({ store, file }: { store: VaultStore; file: VFile }) {
       </div>
     );
   }
-  if (!url) return <div className="oc-empty">Entschlüssele…</div>;
+  if (!url) return <div className="oc-empty">{t('wsb.file.decrypting')}</div>;
   if (IMAGE.has(ext)) {
     return (
       <div className="oc-image-view">
@@ -115,7 +117,7 @@ export function FileView({ store, file }: { store: VaultStore; file: VFile }) {
     <div className="oc-empty">
       <p>{file.name}</p>
       <a className="oc-btn" href={url} download={file.name}>
-        Herunterladen
+        {t('wsb.file.download')}
       </a>
     </div>
   );

@@ -12,6 +12,7 @@ import * as e2 from '@oc/shared/crypto';
 import { ApiError } from '../api/http';
 import { e2eeApi } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
+import { t } from '../i18n';
 import { saveKeys, loadKeys, clearKeys, clearDocCaches } from './keyStore';
 
 export type E2eeStatus = 'loading' | 'not-setup' | 'locked' | 'unlocked';
@@ -230,7 +231,7 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
 
   const getContentKey = useCallback(
     async (docId: string): Promise<CryptoKey | null> => {
-      if (!privateKey.current) throw new Error('Encryption is locked');
+      if (!privateKey.current) throw new Error(t('e2ee.error.locked'));
       const cached = keyCache.current.get(docId);
       if (cached) return cached;
       try {
@@ -266,7 +267,7 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
 
   const provisionDocumentKey = useCallback(
     async (docId: string): Promise<CryptoKey> => {
-      if (!publicKey.current || !user) throw new Error('Encryption is locked');
+      if (!publicKey.current || !user) throw new Error(t('e2ee.error.locked'));
       const contentKey = await e2.generateContentKey();
       const wrappedKey = await e2.wrapContentKeyForUser(contentKey, publicKey.current);
       await api.setDocumentKeys(docId, { entries: [{ userId: user.id, wrappedKey }] });
@@ -294,10 +295,10 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
 
   const shareDocuments = useCallback(
     async (docIds: string[], userId: string) => {
-      if (!privateKey.current) throw new Error('Encryption is locked');
+      if (!privateKey.current) throw new Error(t('e2ee.error.locked'));
       const target = (await api.publicKeys()).find((p) => p.userId === userId);
       if (!target?.publicKey) {
-        throw new Error('That user has not set up encryption yet, so notes cannot be shared with them.');
+        throw new Error(t('e2ee.error.noEncryption'));
       }
       // Trust-on-first-use: a public key that CHANGED since we last shared can
       // mean the server swapped it to intercept the content key. Refuse until
@@ -305,10 +306,7 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
       const fingerprint = await e2.fingerprintPublicKey(target.publicKey);
       const pinned = readPin(userId);
       if (pinned && pinned !== fingerprint) {
-        throw new Error(
-          "This user's encryption key changed since you last shared with them. " +
-            'Verify the new fingerprint with them, then trust it, before sharing.',
-        );
+        throw new Error(t('e2ee.error.keyChanged'));
       }
       const targetKey = await e2.importPublicKey(target.publicKey);
       let shared = 0;
@@ -347,7 +345,7 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
 
   const storeContentKey = useCallback(
     async (docId: string, contentKey: CryptoKey) => {
-      if (!publicKey.current || !user) throw new Error('Encryption is locked');
+      if (!publicKey.current || !user) throw new Error(t('e2ee.error.locked'));
       const wrappedKey = await e2.wrapContentKeyForUser(contentKey, publicKey.current);
       await api.setDocumentKeys(docId, { entries: [{ userId: user.id, wrappedKey }] });
       keyCache.current.set(docId, contentKey);
@@ -380,7 +378,7 @@ export function E2eeProvider({ children }: { children: ReactNode }) {
   const encryptNameFor = useCallback(
     async (docId: string, plaintext: string) => {
       const key = await getContentKey(docId);
-      if (!key) throw new Error('No encryption key for this item.');
+      if (!key) throw new Error(t('e2ee.error.noKey'));
       return e2.encryptString(key, plaintext, 'name');
     },
     [getContentKey],
