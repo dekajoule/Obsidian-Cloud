@@ -6,11 +6,13 @@ import { useAuth } from '../auth/AuthContext';
 import { useE2ee, useDecryptedName } from '../e2ee/E2eeContext';
 import { ApiError } from '../api/http';
 import { Icon } from '../components/Icon';
+import { getLang, useT } from '../i18n';
 
 /** Binary file pane: title bar + image preview / download / replace upload.
  *  Content is AES-GCM encrypted with the document's content key — the server
  *  only stores ciphertext. */
 export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => void }) {
+  const t = useT();
   const { authFetch } = useAuth();
   const { status, getContentKey } = useE2ee();
   const title = useDecryptedName(node.docId, node.name);
@@ -54,7 +56,7 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
       }
       if (!contentKey) {
         setBlobUrl(null);
-        setError('No encryption key for this file — it has not been shared with you.');
+        setError(t('editor.blob.noKey'));
         return;
       }
       const bytes = await e2.decryptBytes(contentKey, e2.fromBase64(b.contentBase64), 'blob');
@@ -67,7 +69,7 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
       setBlobUrl(null);
       setError((e as Error).message);
     }
-  }, [authFetch, docId, getContentKey, status, setBlobUrl]);
+  }, [authFetch, docId, getContentKey, status, setBlobUrl, t]);
 
   useEffect(() => {
     void load();
@@ -86,7 +88,7 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_BLOB_BYTES) {
-      setError(`File is too large to sync (max ${Math.round(MAX_BLOB_BYTES / 1024 / 1024)} MB).`);
+      setError(t('editor.blob.tooLarge', { max: Math.round(MAX_BLOB_BYTES / 1024 / 1024) }));
       return;
     }
     try {
@@ -98,8 +100,8 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
       if (!contentKey) {
         setError(
           status !== 'unlocked'
-            ? 'Unlock encryption first.'
-            : 'No encryption key for this file — it has not been shared with you.',
+            ? t('editor.blob.unlockFirst')
+            : t('editor.blob.noKey'),
         );
         return;
       }
@@ -122,14 +124,14 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
         <div className="oc-titlebar-title">
           <Icon name="image" size={15} />
           <span>{title}</span>
-          <span className="oc-badge" title="End-to-end encrypted">
+          <span className="oc-badge" title={t('editor.e2eeTooltip')}>
             <Icon name="key" size={11} /> e2ee
           </span>
-          {!writable && <span className="oc-badge is-warn">read-only</span>}
+          {!writable && <span className="oc-badge is-warn">{t('editor.readOnly')}</span>}
         </div>
         <div className="oc-titlebar-actions">
           <button className="oc-btn oc-btn-sm" onClick={onClose}>
-            Close
+            {t('editor.close')}
           </button>
         </div>
       </div>
@@ -137,7 +139,7 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
         <div className="oc-content-pad">
           {error && <div className="oc-error">{error}</div>}
           {locked ? (
-            <p className="oc-faint">Unlock encryption (status bar, bottom) to view this file.</p>
+            <p className="oc-faint">{t('editor.blob.locked')}</p>
           ) : blob ? (
             <>
               {isImage && (
@@ -154,16 +156,17 @@ export function BlobView({ node, onClose }: { node: TreeNodeDto; onClose: () => 
                   download={title}
                   style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
-                  <Icon name="download" size={15} /> Download ({blob.size.toLocaleString()} bytes)
+                  <Icon name="download" size={15} />{' '}
+                  {t('editor.blob.download', { size: blob.size.toLocaleString(getLang()) })}
                 </a>
               </p>
             </>
           ) : (
-            !error && <p className="oc-faint">No content uploaded yet.</p>
+            !error && <p className="oc-faint">{t('editor.blob.empty')}</p>
           )}
           {writable && !locked && (
             <div style={{ marginTop: 16 }}>
-              <label className="oc-faint">Replace contents </label>
+              <label className="oc-faint">{t('editor.blob.replace')} </label>
               <input type="file" onChange={(e) => void onUpload(e)} />
             </div>
           )}

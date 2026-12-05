@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { useT } from '../i18n';
 
 export function Modal({
   title,
@@ -12,6 +13,7 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const t = useT();
   // Only close on a click that both STARTED and ended on the overlay. A plain
   // onClick also fires when a text selection (e.g. dragging inside a passphrase
   // field) is released outside the dialog — which would discard the input.
@@ -27,7 +29,7 @@ export function Modal({
       <div className="oc-modal" onClick={(e) => e.stopPropagation()}>
         <div className="oc-modal-header">
           <h3>{title}</h3>
-          <button className="oc-icon-btn" onClick={onClose} aria-label="Close">
+          <button className="oc-icon-btn" onClick={onClose} aria-label={t('modal.close')}>
             <Icon name="close" size={16} />
           </button>
         </div>

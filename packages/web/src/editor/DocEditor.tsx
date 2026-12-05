@@ -9,9 +9,11 @@ import { MarkdownToolbar } from './MarkdownToolbar';
 import { renderMarkdown } from './renderMarkdown';
 import { presenceFor } from './presence';
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
 
 /** Text note pane: title bar + formatting toolbar + collaborative editor / preview. */
 export function DocEditor({ node, onClose }: { node: TreeNodeDto; onClose: () => void }) {
+  const t = useT();
   const { authFetch, user } = useAuth();
   const docId = node.docId as string;
   const { ytext, provider, awareness, synced, keyState } = useYDoc(docId);
@@ -53,20 +55,20 @@ export function DocEditor({ node, onClose }: { node: TreeNodeDto; onClose: () =>
         <div className="oc-titlebar-title">
           <Icon name="file" size={15} />
           <span>{title}</span>
-          <span className="oc-badge" title="End-to-end encrypted">
+          <span className="oc-badge" title={t('editor.e2eeTooltip')}>
             <Icon name="key" size={11} /> e2ee
           </span>
-          {keyState === 'ok' && !writable && <span className="oc-badge is-warn">read-only</span>}
+          {keyState === 'ok' && !writable && <span className="oc-badge is-warn">{t('editor.readOnly')}</span>}
         </div>
         <div className="oc-titlebar-actions">
           {keyState === 'ok' && (
             <span className="oc-status-item oc-faint">
               <span className={`oc-dot${synced ? ' is-online' : ''}`} />
-              {synced ? 'live' : 'connecting…'}
+              {synced ? t('editor.doc.live') : t('editor.doc.connecting')}
             </span>
           )}
           <button className="oc-btn oc-btn-sm" onClick={onClose}>
-            Close
+            {t('editor.close')}
           </button>
         </div>
       </div>
@@ -90,19 +92,19 @@ export function DocEditor({ node, onClose }: { node: TreeNodeDto; onClose: () =>
         ) : keyState === 'locked' ? (
           <div className="oc-empty">
             <Icon name="key" size={24} />
-            <p>This vault is end-to-end encrypted.</p>
-            <p className="oc-faint">Unlock encryption (status bar, bottom) to view this note.</p>
+            <p>{t('editor.doc.vaultEncrypted')}</p>
+            <p className="oc-faint">{t('editor.doc.locked')}</p>
           </div>
         ) : keyState === 'no-key' ? (
           <div className="oc-empty">
             <Icon name="key" size={24} />
-            <p>No encryption key for this note.</p>
+            <p>{t('editor.doc.noKey')}</p>
             <p className="oc-faint">
-              It was created before encryption was enabled, or has not been shared with you yet.
+              {t('editor.doc.noKeyHint')}
             </p>
           </div>
         ) : (
-          <div className="oc-empty">Decrypting…</div>
+          <div className="oc-empty">{t('editor.doc.decrypting')}</div>
         )}
       </div>
     </>

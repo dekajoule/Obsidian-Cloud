@@ -4,8 +4,10 @@ import { useAuth } from '../auth/AuthContext';
 import { usersApi } from '../api/endpoints';
 import { Modal } from '../components/Modal';
 import { Icon } from '../components/Icon';
+import { useT } from '../i18n';
 
 function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const t = useT();
   const { authFetch } = useAuth();
   const api = useMemo(() => usersApi(authFetch), [authFetch]);
   const [email, setEmail] = useState('');
@@ -31,30 +33,30 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
   return (
     <Modal
-      title="New user"
+      title={t('admin.users.createTitle')}
       onClose={onClose}
       footer={
         <>
           <button className="oc-btn" onClick={onClose}>
-            Cancel
+            {t('admin.users.cancel')}
           </button>
           <button className="oc-btn oc-btn-accent" disabled={busy} onClick={() => void submit()}>
-            {busy ? 'Creating…' : 'Create user'}
+            {busy ? t('admin.users.creating') : t('admin.users.create')}
           </button>
         </>
       }
     >
       {error && <div className="oc-error">{error}</div>}
       <div className="oc-field">
-        <label>Email</label>
+        <label>{t('admin.users.email')}</label>
         <input className="oc-input" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div className="oc-field">
-        <label>Display name</label>
+        <label>{t('admin.users.displayName')}</label>
         <input className="oc-input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       </div>
       <div className="oc-field">
-        <label>Password (min 8 characters)</label>
+        <label>{t('admin.users.password')}</label>
         <input
           className="oc-input"
           type="password"
@@ -64,17 +66,18 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
       </div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
         <input type="checkbox" checked={isAdmin} onChange={(e) => setIsAdmin(e.target.checked)} />
-        Administrator
+        {t('admin.users.administrator')}
       </label>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
         <input type="checkbox" checked={isPluginAdmin} onChange={(e) => setIsPluginAdmin(e.target.checked)} />
-        Plugin admin (may change vaults' Obsidian plugins and settings in the cloud)
+        {t('admin.users.pluginAdminOption')}
       </label>
     </Modal>
   );
 }
 
 export function AdminUsers() {
+  const t = useT();
   const { authFetch, user: me } = useAuth();
   const api = useMemo(() => usersApi(authFetch), [authFetch]);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -104,44 +107,42 @@ export function AdminUsers() {
   }
 
   function resetPassword(u: UserDto) {
-    const pw = window.prompt(`New password for ${u.email} (min 8 characters)`);
+    const pw = window.prompt(t('admin.users.resetPrompt', { email: u.email }));
     if (!pw) return;
     void api
       .update(u.id, { password: pw })
-      .then(() => window.alert('Password updated.'))
+      .then(() => window.alert(t('admin.users.passwordUpdated')))
       .catch((e: Error) => window.alert(e.message));
   }
 
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="oc-section-title">Users</h2>
+        <h2 className="oc-section-title">{t('admin.users.title')}</h2>
         <button
           className="oc-btn oc-btn-accent"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           onClick={() => setShowCreate(true)}
         >
-          <Icon name="plus" size={15} /> New user
+          <Icon name="plus" size={15} /> {t('admin.users.newUser')}
         </button>
       </div>
       <p className="oc-faint" style={{ marginTop: 4 }}>
-        Local users sign in with a password; directory (LDAP) users are provisioned on first login.
-        “Plugins in the cloud”: who may change a vault’s Obsidian plugins, their settings and themes on the
-        server (admins always; others only as plugin admin). Everyone else uses the plugins as set up.
+        {t('admin.users.intro')}
       </p>
       {error && <div className="oc-error">{error}</div>}
 
       <table className="oc-table" style={{ marginTop: 14 }}>
         <thead>
           <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Source</th>
-            <th>Role</th>
-            <th title="May change vaults' Obsidian plugins, their settings and themes in the cloud (the vault's .obsidian folder). Admins always can.">
-              Plugins in the cloud
+            <th>{t('admin.users.colName')}</th>
+            <th>{t('admin.users.colEmail')}</th>
+            <th>{t('admin.users.colSource')}</th>
+            <th>{t('admin.users.colRole')}</th>
+            <th title={t('admin.users.colPluginsTitle')}>
+              {t('admin.users.colPlugins')}
             </th>
-            <th style={{ textAlign: 'right' }}>Actions</th>
+            <th style={{ textAlign: 'right' }}>{t('admin.users.colActions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -149,7 +150,7 @@ export function AdminUsers() {
             <tr key={u.id}>
               <td>
                 {u.displayName}
-                {u.id === me?.id && <span className="oc-faint"> (you)</span>}
+                {u.id === me?.id && <span className="oc-faint">{t('admin.users.you')}</span>}
               </td>
               <td className="oc-muted">{u.email}</td>
               <td>
@@ -157,9 +158,9 @@ export function AdminUsers() {
               </td>
               <td>
                 {u.isAdmin ? (
-                  <span className="oc-badge is-accent">admin</span>
+                  <span className="oc-badge is-accent">{t('admin.users.roleAdmin')}</span>
                 ) : (
-                  <span className="oc-badge">user</span>
+                  <span className="oc-badge">{t('admin.users.roleUser')}</span>
                 )}
               </td>
               <td>
@@ -167,10 +168,10 @@ export function AdminUsers() {
                   className="oc-plugin-admin-toggle"
                   title={
                     u.isAdmin
-                      ? 'Admins can always manage plugins.'
+                      ? t('admin.users.pluginTitleAdmin')
                       : u.isPluginAdmin
-                        ? 'Plugin admin — click to revoke.'
-                        : 'Make this user a plugin admin.'
+                        ? t('admin.users.pluginTitleRevoke')
+                        : t('admin.users.pluginTitleGrant')
                   }
                 >
                   <input
@@ -180,7 +181,11 @@ export function AdminUsers() {
                     onChange={() => void act(() => api.update(u.id, { isPluginAdmin: !u.isPluginAdmin }))}
                   />
                   <span className={u.isAdmin ? 'oc-faint' : ''}>
-                    {u.isAdmin ? 'always (admin)' : u.isPluginAdmin ? 'plugin admin' : 'no'}
+                    {u.isAdmin
+                      ? t('admin.users.pluginAlways')
+                      : u.isPluginAdmin
+                        ? t('admin.users.pluginAdmin')
+                        : t('admin.users.pluginNo')}
                   </span>
                 </label>
               </td>
@@ -193,22 +198,22 @@ export function AdminUsers() {
                       className="oc-btn oc-btn-sm"
                       onClick={() => void act(() => api.update(u.id, { isAdmin: !u.isAdmin }))}
                     >
-                      {u.isAdmin ? 'Revoke admin' : 'Make admin'}
+                      {u.isAdmin ? t('admin.users.revokeAdmin') : t('admin.users.makeAdmin')}
                     </button>
                   )}
                   {u.authSource === 'local' && (
                     <button className="oc-btn oc-btn-sm" onClick={() => resetPassword(u)}>
-                      Reset password
+                      {t('admin.users.resetPassword')}
                     </button>
                   )}
                   {u.id !== me?.id && (
                     <button
                       className="oc-btn oc-btn-sm oc-btn-danger"
                       onClick={() => {
-                        if (window.confirm(`Delete user ${u.email}?`)) void act(() => api.remove(u.id));
+                        if (window.confirm(t('admin.users.deleteConfirm', { email: u.email }))) void act(() => api.remove(u.id));
                       }}
                     >
-                      Delete
+                      {t('admin.users.delete')}
                     </button>
                   )}
                 </div>

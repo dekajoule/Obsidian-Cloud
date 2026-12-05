@@ -3,6 +3,7 @@ import { hasCapability, type TreeNodeDto } from '@oc/shared';
 import { iconSvg } from '../markdown/icons';
 import { useStoreVersion } from '../vault/VaultContext';
 import type { VaultStore, VEntry, VFile, VFolder } from '../vault/VaultStore';
+import { useT } from '../i18n';
 
 /** Inline Lucide icon (shared with callouts and plugins). */
 export function LIcon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {
@@ -78,6 +79,7 @@ export function VaultExplorer({
   onShare: (node: TreeNodeDto) => void;
   onError: (msg: string) => void;
 }) {
+  const t = useT();
   useStoreVersion(store, ['tree']);
   const storageKey = `oc.expanded.${store.vaultId}`;
   const [expanded, setExpanded] = useState<Set<string>>(() => {
@@ -121,43 +123,43 @@ export function VaultExplorer({
     p.catch((e) => onError((e as Error).message));
   };
   const newNote = (folder: string): void => {
-    const name = window.prompt('Name der neuen Notiz', 'Unbenannt');
+    const name = window.prompt(t('wsb.sidebar.newNotePrompt'), t('wsb.sidebar.newNoteDefault'));
     if (!name) return;
     const path = `${folder ? `${folder}/` : ''}${name.endsWith('.md') ? name : `${name}.md`}`;
     run(store.create(path, '').then(() => onOpen(path, false)));
   };
   const newFolder = (folder: string): void => {
-    const name = window.prompt('Name des neuen Ordners', 'Neuer Ordner');
+    const name = window.prompt(t('wsb.sidebar.newFolderPrompt'), t('wsb.sidebar.newFolderDefault'));
     if (!name) return;
     run(store.createFolder(`${folder ? `${folder}/` : ''}${name}`));
   };
   const menuItems = (entry: VEntry | null): MenuItem[] => {
     const folder = entry === null ? '' : entry.kind === 'folder' ? entry.path : entry.parentPath;
     const items: MenuItem[] = [
-      { label: 'Neue Notiz', icon: 'file-plus', onClick: () => newNote(folder) },
-      { label: 'Neuer Ordner', icon: 'folder-plus', onClick: () => newFolder(folder) },
+      { label: t('wsb.sidebar.newNote'), icon: 'file-plus', onClick: () => newNote(folder) },
+      { label: t('wsb.sidebar.newFolder'), icon: 'folder-plus', onClick: () => newFolder(folder) },
     ];
     if (!entry?.node) return items;
     const node = entry.node;
-    if (entry.kind === 'file') items.unshift({ label: 'In neuem Tab öffnen', icon: 'external-link', onClick: () => onOpen(entry.path, true) });
+    if (entry.kind === 'file') items.unshift({ label: t('wsb.sidebar.openInNewTab'), icon: 'external-link', onClick: () => onOpen(entry.path, true) });
     if (hasCapability(node.capabilities, 'edit')) {
       items.push({
-        label: 'Umbenennen',
+        label: t('wsb.sidebar.rename'),
         icon: 'pencil',
         onClick: () => {
-          const next = window.prompt('Neuer Name', entry.name);
+          const next = window.prompt(t('wsb.sidebar.renamePrompt'), entry.name);
           if (next && next !== entry.name) run(store.rename(entry.path, `${entry.parentPath ? `${entry.parentPath}/` : ''}${next}`));
         },
       });
     }
-    if (hasCapability(node.capabilities, 'share')) items.push({ label: 'Teilen…', icon: 'link', onClick: () => onShare(node) });
+    if (hasCapability(node.capabilities, 'share')) items.push({ label: t('wsb.sidebar.share'), icon: 'link', onClick: () => onShare(node) });
     if (hasCapability(node.capabilities, 'delete')) {
       items.push({
-        label: 'Löschen',
+        label: t('wsb.sidebar.delete'),
         icon: 'trash',
         danger: true,
         onClick: () => {
-          if (window.confirm(`„${entry.name}“ ${entry.kind === 'folder' ? 'samt Inhalt ' : ''}löschen?`)) run(store.delete(entry.path));
+          if (window.confirm(t(entry.kind === 'folder' ? 'wsb.sidebar.confirmDeleteFolder' : 'wsb.sidebar.confirmDeleteFile', { name: entry.name }))) run(store.delete(entry.path));
         },
       });
     }
@@ -210,13 +212,13 @@ export function VaultExplorer({
     <div className="nav-files-container oc-explorer" onContextMenu={(ev) => openMenu(ev, null)}>
       <div className="nav-header">
         <div className="nav-buttons-container">
-          <button className="clickable-icon nav-action-button" title="Neue Notiz" onClick={() => newNote('')}>
+          <button className="clickable-icon nav-action-button" title={t('wsb.sidebar.newNote')} onClick={() => newNote('')}>
             <LIcon name="file-plus" size={16} />
           </button>
-          <button className="clickable-icon nav-action-button" title="Neuer Ordner" onClick={() => newFolder('')}>
+          <button className="clickable-icon nav-action-button" title={t('wsb.sidebar.newFolder')} onClick={() => newFolder('')}>
             <LIcon name="folder-plus" size={16} />
           </button>
-          <button className="clickable-icon nav-action-button" title="Alle einklappen" onClick={() => setExpanded(new Set())}>
+          <button className="clickable-icon nav-action-button" title={t('wsb.sidebar.collapseAll')} onClick={() => setExpanded(new Set())}>
             <LIcon name="chevron-right" size={16} />
           </button>
         </div>
@@ -307,13 +309,14 @@ export function SearchPanel({
   initialQuery: string;
   onOpen: (path: string) => void;
 }) {
+  const t = useT();
   const [q, setQ] = useState(initialQuery);
   const [debounced, setDebounced] = useState(initialQuery);
   const version = useStoreVersion(store);
   useEffect(() => setQ(initialQuery), [initialQuery]);
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q), 200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebounced(q), 200);
+    return () => clearTimeout(timer);
   }, [q]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hits = useMemo(() => runSearch(store, debounced), [store, debounced, version]);
@@ -323,13 +326,13 @@ export function SearchPanel({
         <input
           autoFocus
           type="search"
-          placeholder="Suchen… (tag:#x, path:, file:)"
+          placeholder={t('wsb.search.placeholder')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
-      {!store.indexed && <div className="oc-faint oc-pad">Index wird aufgebaut…</div>}
-      {debounced && <div className="search-result-count oc-faint oc-pad">{hits.length} Treffer</div>}
+      {!store.indexed && <div className="oc-faint oc-pad">{t('wsb.search.indexing')}</div>}
+      {debounced && <div className="search-result-count oc-faint oc-pad">{t(hits.length === 1 ? 'wsb.search.results.one' : 'wsb.search.results.other', { n: hits.length })}</div>}
       <div className="search-results-children">
         {hits.map((h) => (
           <div key={h.file.path} className="tree-item search-result">
@@ -370,6 +373,7 @@ export function BookmarksPanel({
   onOpen: (path: string, subpath?: string) => void;
   onSearch: (q: string) => void;
 }) {
+  const t = useT();
   const [items, setItems] = useState<BookmarkItem[] | null>(null);
   useEffect(() => {
     void store.readConfigJson<{ items?: BookmarkItem[] }>('bookmarks.json').then((b) => setItems(b?.items ?? []));
@@ -400,17 +404,18 @@ export function BookmarksPanel({
         </div>
       );
     });
-  if (items === null) return <div className="oc-faint oc-pad">Lade…</div>;
-  if (items.length === 0) return <div className="oc-faint oc-pad">Keine Lesezeichen in diesem Vault.</div>;
+  if (items === null) return <div className="oc-faint oc-pad">{t('common.loading')}</div>;
+  if (items.length === 0) return <div className="oc-faint oc-pad">{t('wsb.bookmarks.empty')}</div>;
   return <div className="oc-bookmarks">{render(items, 0)}</div>;
 }
 
 // ── outline / backlinks (right sidebar) ──────────────────────────────────────
 export function OutlinePanel({ store, path, onJump }: { store: VaultStore; path: string | null; onJump: (heading: string) => void }) {
+  const t = useT();
   useStoreVersion(store, ['changed', 'tree']);
   const headings = path ? (store.getFileCache(path)?.headings ?? []) : [];
-  if (!path) return <div className="oc-faint oc-pad">Keine Notiz geöffnet.</div>;
-  if (headings.length === 0) return <div className="oc-faint oc-pad">Keine Überschriften.</div>;
+  if (!path) return <div className="oc-faint oc-pad">{t('wsb.panel.noNote')}</div>;
+  if (headings.length === 0) return <div className="oc-faint oc-pad">{t('wsb.outline.noHeadings')}</div>;
   const min = Math.min(...headings.map((h) => h.level));
   return (
     <div className="oc-outline">
@@ -429,29 +434,30 @@ export function OutlinePanel({ store, path, onJump }: { store: VaultStore; path:
 }
 
 export function BacklinksPanel({ store, path, onOpen }: { store: VaultStore; path: string | null; onOpen: (path: string) => void }) {
+  const t = useT();
   useStoreVersion(store, ['resolved', 'tree']);
-  if (!path) return <div className="oc-faint oc-pad">Keine Notiz geöffnet.</div>;
+  if (!path) return <div className="oc-faint oc-pad">{t('wsb.panel.noNote')}</div>;
   const back = store.backlinks(path);
   const out = Object.keys(store.resolvedLinks[path] ?? {});
   const unresolved = Object.keys(store.unresolvedLinks[path] ?? {});
   const name = (p: string): string => p.replace(/\.md$/, '').split('/').pop() ?? p;
   return (
     <div className="oc-backlinks">
-      <div className="oc-panel-subtitle">Verlinkt von ({back.length})</div>
-      {back.length === 0 && <div className="oc-faint oc-pad">Keine Backlinks.</div>}
+      <div className="oc-panel-subtitle">{t('wsb.backlinks.linkedFrom', { n: back.length })}</div>
+      {back.length === 0 && <div className="oc-faint oc-pad">{t('wsb.backlinks.none')}</div>}
       {back.map((b) => (
         <div key={b.source} className="tree-item-self is-clickable" onClick={() => onOpen(b.source)} title={b.source}>
           {name(b.source)} <span className="oc-faint">{b.count > 1 ? `×${b.count}` : ''}</span>
         </div>
       ))}
-      <div className="oc-panel-subtitle">Ausgehende Links ({out.length + unresolved.length})</div>
+      <div className="oc-panel-subtitle">{t('wsb.backlinks.outgoing', { n: out.length + unresolved.length })}</div>
       {out.map((p) => (
         <div key={p} className="tree-item-self is-clickable" onClick={() => onOpen(p)} title={p}>
           {name(p)}
         </div>
       ))}
       {unresolved.map((p) => (
-        <div key={`u:${p}`} className="tree-item-self oc-faint" title="Nicht aufgelöst">
+        <div key={`u:${p}`} className="tree-item-self oc-faint" title={t('wsb.backlinks.unresolved')}>
           {p}
         </div>
       ))}

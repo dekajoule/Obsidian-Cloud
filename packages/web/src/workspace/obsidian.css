@@ -1424,3 +1424,8 @@ button.mod-warning {
     display: none;
   }
 }
+
+.oc-lang-select {
+  width: auto;
+  max-width: 120px;
+}

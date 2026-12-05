@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import type { Token, TokensList } from 'marked';
 import { obsidianMarked, splitFrontmatter } from './obsidianMarkdown';
 import { CALLOUTS, iconSvg } from './icons';
+import { t } from '../i18n';
 import { parseYaml } from '../vault/metadata';
 import { parseLinktext } from '../vault/linkResolver';
 import type { VaultStore, VFile } from '../vault/VaultStore';
@@ -84,7 +85,7 @@ function renderProperties(yaml: string, el: HTMLElement): void {
   const entries = Object.entries(data as Record<string, unknown>);
   if (entries.length === 0) return;
   const box = el.createDiv({ cls: 'metadata-container' });
-  box.createDiv({ cls: 'metadata-properties-heading', text: 'Eigenschaften' });
+  box.createDiv({ cls: 'metadata-properties-heading', text: t('wsb.markdown.properties') });
   const props = box.createDiv({ cls: 'metadata-properties' });
   for (const [k, v] of entries) {
     const row = props.createDiv({ cls: 'metadata-property', attr: { 'data-property-key': k } });

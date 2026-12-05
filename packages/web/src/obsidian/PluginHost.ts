@@ -6,6 +6,7 @@ import { MarkdownView, editorInfoField, editorLivePreviewField, setEditorInfoPro
 import { RESOURCE_PREFIX } from './api/files';
 import { pluginRequire } from './api/index';
 import type { EditorSuggest } from './api/ui';
+import { t } from '../i18n';
 
 /** Never run in the browser: the sync plugin itself (it is the desktop half). */
 const SKIP = new Set(['obsidian-cloud']);
@@ -76,7 +77,7 @@ export class PluginHost {
     // itself does nothing — but the Linter's lint-on-save wraps it.
     registerCommand(this.app, {
       id: 'editor:save-file',
-      name: 'Save current file',
+      name: t('wsb.host.saveFile'),
       checkCallback: (checking) => (checking ? !!this.app.workspace.getActiveFile() : undefined),
     });
   }
@@ -129,7 +130,7 @@ export class PluginHost {
     const results: LoadedPluginInfo[] = [];
     for (const id of await this.enabledPluginIds()) {
       if (only && !only.includes(id)) {
-        results.push({ id, name: id, version: '', status: 'skipped', error: 'not trusted' });
+        results.push({ id, name: id, version: '', status: 'skipped', error: t('wsb.host.notTrusted') });
         continue;
       }
       results.push(await this.loadOne(id));
@@ -151,11 +152,11 @@ export class PluginHost {
   private async loadOne(id: string): Promise<LoadedPluginInfo> {
     const store = this.host.store;
     const manifest = await store.readConfigJson<PluginManifest>(`plugins/${id}/manifest.json`).catch(() => null);
-    if (!manifest) return { id, name: id, version: '', status: 'skipped', error: 'manifest.json missing' };
+    if (!manifest) return { id, name: id, version: '', status: 'skipped', error: t('wsb.host.manifestMissing') };
     const info: LoadedPluginInfo = { id, name: manifest.name ?? id, version: manifest.version ?? '', status: 'loaded' };
-    if (manifest.isDesktopOnly) return { ...info, status: 'skipped', error: 'desktop-only plugin' };
+    if (manifest.isDesktopOnly) return { ...info, status: 'skipped', error: t('wsb.host.desktopOnly') };
     const code = await store.readConfig(`plugins/${id}/main.js`).catch(() => null);
-    if (!code) return { ...info, status: 'skipped', error: 'main.js missing' };
+    if (!code) return { ...info, status: 'skipped', error: t('wsb.host.mainMissing') };
     manifest.dir = `.obsidian/plugins/${id}`;
     const css = await store.readConfig(`plugins/${id}/styles.css`).catch(() => null);
     if (css) {
@@ -172,7 +173,7 @@ export class PluginHost {
       const fn = new Function('require', 'module', 'exports', `${code}\n//# sourceURL=plugin:${id}/main.js`);
       fn(pluginRequire, module, module.exports);
       const Ctor = (module.exports.default ?? module.exports) as new (app: App, m: PluginManifest) => Plugin;
-      if (typeof Ctor !== 'function') throw new Error('main.js does not export a plugin class');
+      if (typeof Ctor !== 'function') throw new Error(t('wsb.host.noPluginClass'));
       plugin = new Ctor(this.app, manifest);
       this.app.plugins.plugins[id] = plugin;
       this.app.plugins.manifests[id] = manifest;

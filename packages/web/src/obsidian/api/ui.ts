@@ -1,6 +1,7 @@
 import { Component, Scope } from './component';
 import { setIcon, prepareFuzzySearch, renderMatches, type SearchResult } from './util';
 import type { App } from './app';
+import { t } from '../../i18n';
 
 /**
  * Obsidian UI primitives with Obsidian's DOM/class names (so plugin CSS keeps
@@ -118,7 +119,7 @@ export class ConfirmationModal extends Modal {
   }
   addCancelButton(cb?: () => unknown): this {
     return this.addButton((b) =>
-      b.setButtonText('Cancel').onClick(() => {
+      b.setButtonText(t('wsb.ui.cancel')).onClick(() => {
         cb?.();
         this.close();
       }),

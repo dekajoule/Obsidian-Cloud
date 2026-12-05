@@ -6,6 +6,7 @@ import { useE2ee } from '../e2ee/E2eeContext';
 import { treeApi } from '../api/endpoints';
 import { AclPanel } from '../acl/AclPanel';
 import { Icon } from './Icon';
+import { useT } from '../i18n';
 
 interface TreeNode extends TreeNodeDto {
   children: TreeNode[];
@@ -42,6 +43,7 @@ export function FileExplorer({
   selectedId: string | null;
   onOpen: (node: TreeNodeDto) => void;
 }) {
+  const t = useT();
   const { authFetch, treeFetch } = useAuth();
   const { status, prepareName, storeContentKey, keyForGrantees, encryptNameFor, decryptName } =
     useE2ee();
@@ -109,9 +111,9 @@ export function FileExplorer({
       // Empty display names (bad data or an undecryptable name) must still
       // produce a visible, clickable row — otherwise the node can't be deleted.
       const label = displayNames.get(node.id) ?? node.name;
-      return label.trim() === '' ? '(unnamed)' : label;
+      return label.trim() === '' ? t('components.explorer.unnamed') : label;
     },
-    [displayNames],
+    [displayNames, t],
   );
 
   const { forest, root } = useMemo(
@@ -130,10 +132,13 @@ export function FileExplorer({
   const create = useCallback(
     async (parentId: string | null, kind: NodeKind) => {
       if (status !== 'unlocked') {
-        window.alert('Unlock end-to-end encryption first (status bar, bottom) to create items.');
+        window.alert(t('components.explorer.unlockFirst'));
         return;
       }
-      const input = window.prompt(`New ${kind} name`, kind === 'file' ? 'Untitled.md' : 'New folder');
+      const input = window.prompt(
+        kind === 'file' ? t('components.explorer.newFilePrompt') : t('components.explorer.newFolderPrompt'),
+        kind === 'file' ? t('components.explorer.defaultFileName') : t('components.explorer.defaultFolderName'),
+      );
       if (!input) return;
       let name = input.trim();
       if (!name) return; // whitespace-only input would create an unnamed node
@@ -164,19 +169,19 @@ export function FileExplorer({
         window.alert((e as Error).message);
       }
     },
-    [api, reload, status, prepareName, storeContentKey, keyForGrantees],
+    [api, reload, status, prepareName, storeContentKey, keyForGrantees, t],
   );
 
   const rename = useCallback(
     async (node: TreeNodeDto) => {
       const current = nameOf(node);
-      const input = window.prompt('Rename to', current);
+      const input = window.prompt(t('components.explorer.renamePrompt'), current);
       if (!input || input.trim() === current) return;
       let name = input.trim();
       if (!name) return; // whitespace-only input would create an unnamed node
       if (node.kind === 'file' && node.isText && !/\.(md|markdown)$/i.test(name)) name = `${name}.md`;
       if (!node.docId) {
-        window.alert('Cannot rename: no encryption key for this item.');
+        window.alert(t('components.explorer.renameNoKey'));
         return;
       }
       try {
@@ -187,12 +192,12 @@ export function FileExplorer({
         window.alert((e as Error).message);
       }
     },
-    [api, reload, nameOf, encryptNameFor],
+    [api, reload, nameOf, encryptNameFor, t],
   );
 
   const remove = useCallback(
     async (node: TreeNodeDto) => {
-      if (!window.confirm(`Delete “${nameOf(node)}”? This cannot be undone.`)) return;
+      if (!window.confirm(t('components.explorer.deleteConfirm', { name: nameOf(node) }))) return;
       try {
         await api.remove(node.id);
         await reload();
@@ -200,7 +205,7 @@ export function FileExplorer({
         window.alert((e as Error).message);
       }
     },
-    [api, reload, nameOf],
+    [api, reload, nameOf, t],
   );
 
   const renderRow = (node: TreeNode, level: number): React.ReactNode => {
@@ -234,12 +239,12 @@ export function FileExplorer({
           <span className="oc-tree-actions" onClick={(e) => e.stopPropagation()}>
             {isFolder && hasCapability(caps, 'create') && (
               <>
-                <button className="oc-icon-btn" title="New note" onClick={() => void create(node.id, 'file')}>
+                <button className="oc-icon-btn" title={t('components.explorer.newNote')} onClick={() => void create(node.id, 'file')}>
                   <Icon name="plus" size={14} />
                 </button>
                 <button
                   className="oc-icon-btn"
-                  title="New folder"
+                  title={t('components.explorer.newFolder')}
                   onClick={() => void create(node.id, 'folder')}
                 >
                   <Icon name="folderPlus" size={14} />
@@ -247,17 +252,17 @@ export function FileExplorer({
               </>
             )}
             {hasCapability(caps, 'edit') && (
-              <button className="oc-icon-btn" title="Rename" onClick={() => void rename(node)}>
+              <button className="oc-icon-btn" title={t('components.explorer.rename')} onClick={() => void rename(node)}>
                 <Icon name="pencil" size={14} />
               </button>
             )}
             {hasCapability(caps, 'delete') && (
-              <button className="oc-icon-btn" title="Delete" onClick={() => void remove(node)}>
+              <button className="oc-icon-btn" title={t('components.explorer.delete')} onClick={() => void remove(node)}>
                 <Icon name="trash" size={14} />
               </button>
             )}
             {hasCapability(caps, 'share') && (
-              <button className="oc-icon-btn" title="Share" onClick={() => setAclNode(node)}>
+              <button className="oc-icon-btn" title={t('components.explorer.share')} onClick={() => setAclNode(node)}>
                 <Icon name="share" size={14} />
               </button>
             )}
@@ -273,14 +278,14 @@ export function FileExplorer({
   return (
     <>
       <div className="oc-sidebar-header">
-        <span>Files</span>
+        <span>{t('components.explorer.files')}</span>
         <span className="oc-sidebar-actions">
           {rootCanCreate && (
             <>
-              <button className="oc-icon-btn" title="New note" onClick={() => void create(null, 'file')}>
+              <button className="oc-icon-btn" title={t('components.explorer.newNote')} onClick={() => void create(null, 'file')}>
                 <Icon name="plus" size={15} />
               </button>
-              <button className="oc-icon-btn" title="New folder" onClick={() => void create(null, 'folder')}>
+              <button className="oc-icon-btn" title={t('components.explorer.newFolder')} onClick={() => void create(null, 'folder')}>
                 <Icon name="folderPlus" size={15} />
               </button>
             </>
@@ -288,13 +293,13 @@ export function FileExplorer({
           {root && hasCapability(root.capabilities, 'share') && (
             <button
               className="oc-icon-btn"
-              title="Vault permissions"
+              title={t('components.explorer.vaultPermissions')}
               onClick={() => setAclNode(root)}
             >
               <Icon name="share" size={15} />
             </button>
           )}
-          <button className="oc-icon-btn" title="Refresh" onClick={() => void reload()}>
+          <button className="oc-icon-btn" title={t('components.explorer.refresh')} onClick={() => void reload()}>
             <Icon name="refresh" size={15} />
           </button>
         </span>
@@ -303,7 +308,7 @@ export function FileExplorer({
         {error && <div className="oc-error" style={{ padding: '0 6px' }}>{error}</div>}
         {forest.length === 0 && !error && (
           <p className="oc-faint" style={{ padding: '8px 10px', fontSize: 13 }}>
-            No accessible files yet.
+            {t('components.explorer.empty')}
           </p>
         )}
         <ul className="oc-tree">{forest.map((n) => renderRow(n, 0))}</ul>

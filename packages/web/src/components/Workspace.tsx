@@ -10,6 +10,7 @@ import { ChangePasswordModal } from '../account/ChangePasswordModal';
 import { useE2ee } from '../e2ee/E2eeContext';
 import { EncryptionModal } from '../e2ee/EncryptionModal';
 import { useOnlineStatus } from '../useOnlineStatus';
+import { useT } from '../i18n';
 import { useVaults } from '../vault/VaultContext';
 import { VaultWorkspace } from '../workspace/VaultWorkspace';
 import { VaultSwitcher, VaultOnboarding } from '../workspace/VaultSwitcher';
@@ -19,14 +20,15 @@ import { getThemeOverride, setThemeOverride, applyBaseTheme, type ThemeChoice } 
  *  (content outside any vault); 'admin'. */
 type View = 'files' | 'admin' | 'legacy';
 
-const E2EE_LABEL: Record<string, string> = {
-  loading: 'Verschlüsselung: …',
-  'not-setup': 'Verschlüsselung: nicht eingerichtet',
-  locked: 'Verschlüsselung: gesperrt',
-  unlocked: 'Verschlüsselung: aktiv',
-};
+const E2EE_LABEL_KEY = {
+  loading: 'components.workspace.e2ee.loading',
+  'not-setup': 'components.workspace.e2ee.notSetup',
+  locked: 'components.workspace.e2ee.locked',
+  unlocked: 'components.workspace.e2ee.unlocked',
+} as const;
 
 export function Workspace() {
+  const t = useT();
   const { user, logout } = useAuth();
   const { status: e2eeStatus, lock } = useE2ee();
   const { store, vaults } = useVaults();
@@ -41,8 +43,8 @@ export function Workspace() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   // Prompt to set up / unlock encryption automatically after sign-in.
@@ -50,9 +52,9 @@ export function Workspace() {
     if (e2eeStatus === 'not-setup' || e2eeStatus === 'locked') setShowEncryption(true);
   }, [e2eeStatus]);
 
-  const chooseTheme = (t: ThemeChoice): void => {
-    setThemeOverride(t);
-    setTheme(t);
+  const chooseTheme = (choice: ThemeChoice): void => {
+    setThemeOverride(choice);
+    setTheme(choice);
     applyBaseTheme();
   };
 
@@ -60,23 +62,23 @@ export function Workspace() {
     <>
       {showAccount && (
         <Modal
-          title="Konto"
+          title={t('components.workspace.account')}
           onClose={() => setShowAccount(false)}
           footer={
             <button className="oc-btn" onClick={() => setShowAccount(false)}>
-              Schließen
+              {t('components.workspace.close')}
             </button>
           }
         >
           <p>
-            Angemeldet als <strong>{user?.email}</strong>
+            {t('components.workspace.signedInAs')} <strong>{user?.email}</strong>
             {user?.isAdmin && <span className="oc-badge is-accent" style={{ marginLeft: 8 }}>admin</span>}
           </p>
 
           <div className="oc-account-section">
-            <strong>Ende-zu-Ende-Verschlüsselung</strong>
+            <strong>{t('components.workspace.e2ee.title')}</strong>
             <div className="oc-faint" style={{ fontSize: 13, margin: '2px 0 8px' }}>
-              {E2EE_LABEL[e2eeStatus]}
+              {t(E2EE_LABEL_KEY[e2eeStatus])}
             </div>
             {e2eeStatus !== 'unlocked' && e2eeStatus !== 'loading' ? (
               <button
@@ -86,23 +88,27 @@ export function Workspace() {
                   setShowEncryption(true);
                 }}
               >
-                {e2eeStatus === 'not-setup' ? 'Verschlüsselung einrichten' : 'Entsperren'}
+                {e2eeStatus === 'not-setup' ? t('components.workspace.e2ee.setup') : t('components.workspace.e2ee.unlock')}
               </button>
             ) : (
               e2eeStatus === 'unlocked' && (
                 <button className="oc-btn" onClick={() => lock()}>
-                  Auf diesem Gerät sperren
+                  {t('components.workspace.e2ee.lockDevice')}
                 </button>
               )
             )}
           </div>
 
           <div className="oc-account-section">
-            <strong>Darstellung</strong>
+            <strong>{t('components.workspace.appearance')}</strong>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              {(['vault', 'light', 'dark'] as const).map((t) => (
-                <button key={t} className={`oc-btn${theme === t ? ' oc-btn-primary' : ''}`} onClick={() => chooseTheme(t)}>
-                  {t === 'vault' ? 'Wie im Vault' : t === 'light' ? 'Hell' : 'Dunkel'}
+              {(['vault', 'light', 'dark'] as const).map((choice) => (
+                <button key={choice} className={`oc-btn${theme === choice ? ' oc-btn-primary' : ''}`} onClick={() => chooseTheme(choice)}>
+                  {choice === 'vault'
+                    ? t('components.workspace.theme.vault')
+                    : choice === 'light'
+                      ? t('components.workspace.theme.light')
+                      : t('components.workspace.theme.dark')}
                 </button>
               ))}
             </div>
@@ -117,7 +123,7 @@ export function Workspace() {
                   setView('admin');
                 }}
               >
-                Benutzerverwaltung
+                {t('components.workspace.userAdmin')}
               </button>
             )}
             <button
@@ -127,10 +133,10 @@ export function Workspace() {
                 setShowChangePw(true);
               }}
             >
-              Passwort ändern
+              {t('components.workspace.changePassword')}
             </button>
             <button className="oc-btn oc-btn-danger" onClick={() => void logout()}>
-              Abmelden
+              {t('components.workspace.logout')}
             </button>
           </div>
         </Modal>
@@ -168,18 +174,18 @@ export function Workspace() {
             <Icon name="key" size={28} />
             <p>
               {e2eeStatus === 'unlocked'
-                ? 'Vault wird geladen…'
+                ? t('components.workspace.vaultLoading')
                 : e2eeStatus === 'loading'
-                  ? 'Lade…'
-                  : 'Deine Vaults sind Ende-zu-Ende-verschlüsselt. Entsperre sie mit deiner Passphrase.'}
+                  ? t('common.loading')
+                  : t('components.workspace.vaultsLocked')}
             </p>
             {e2eeStatus !== 'unlocked' && e2eeStatus !== 'loading' && (
               <button className="oc-btn oc-btn-primary" onClick={() => setShowEncryption(true)}>
-                {e2eeStatus === 'not-setup' ? 'Verschlüsselung einrichten' : 'Entsperren'}
+                {e2eeStatus === 'not-setup' ? t('components.workspace.e2ee.setup') : t('components.workspace.e2ee.unlock')}
               </button>
             )}
             <button className="oc-btn" onClick={() => setShowAccount(true)}>
-              Konto
+              {t('components.workspace.account')}
             </button>
           </div>
         )}
@@ -193,12 +199,12 @@ export function Workspace() {
   return (
     <div className={`oc-app${sidebarHidden ? ' oc-sidebar-hidden' : ''}`}>
       <nav className="oc-ribbon">
-        <button className="oc-ribbon-item" title="Vaults" onClick={() => setView('files')}>
+        <button className="oc-ribbon-item" title={t('components.workspace.vaults')} onClick={() => setView('files')}>
           <Icon name="cloud" size={19} />
         </button>
         <button
           className={`oc-ribbon-item${view === 'legacy' ? ' is-active' : ''}`}
-          title="Server-Baum (ohne Vault)"
+          title={t('components.workspace.serverTreeNoVault')}
           onClick={() => setView('legacy')}
         >
           <Icon name="files" size={19} />
@@ -206,14 +212,14 @@ export function Workspace() {
         {user?.isAdmin && (
           <button
             className={`oc-ribbon-item${view === 'admin' ? ' is-active' : ''}`}
-            title="Benutzer"
+            title={t('components.workspace.users')}
             onClick={() => setView('admin')}
           >
             <Icon name="users" size={19} />
           </button>
         )}
         <span className="oc-ribbon-spacer" />
-        <button className="oc-ribbon-item" title="Konto" onClick={() => setShowAccount(true)}>
+        <button className="oc-ribbon-item" title={t('components.workspace.account')} onClick={() => setShowAccount(true)}>
           <Icon name="settings" size={19} />
         </button>
       </nav>
@@ -222,7 +228,7 @@ export function Workspace() {
         <aside className="oc-sidebar">
           <div className="oc-brand">
             <Icon name="cloud" size={16} />
-            <span>Server-Baum</span>
+            <span>{t('components.workspace.serverTree')}</span>
           </div>
           <FileExplorer selectedId={openNode?.id ?? null} onOpen={(n) => setOpenNode(n)} />
         </aside>
@@ -238,22 +244,22 @@ export function Workspace() {
             <div className="oc-empty-icon">
               <Icon name="cloud" size={44} />
             </div>
-            <div>Inhalte außerhalb eines Vaults und der zentrale Plugin-Ordner.</div>
-            <div className="oc-faint">Für deine Notizen: links oben „Vaults“.</div>
+            <div>{t('components.workspace.legacyEmpty')}</div>
+            <div className="oc-faint">{t('components.workspace.legacyHint')}</div>
           </div>
         )}
       </main>
 
       <footer className="oc-statusbar">
         <span className="oc-status-item">
-          <span className={`oc-dot${online ? ' is-online' : ''}`} /> {online ? 'Verbunden' : 'Offline'}
+          <span className={`oc-dot${online ? ' is-online' : ''}`} /> {online ? t('components.workspace.connected') : t('components.workspace.offline')}
         </span>
         <span
           className="oc-status-item"
           style={{ cursor: e2eeStatus === 'unlocked' ? 'default' : 'pointer' }}
           onClick={() => e2eeStatus !== 'unlocked' && e2eeStatus !== 'loading' && setShowEncryption(true)}
         >
-          <Icon name="key" size={12} /> {E2EE_LABEL[e2eeStatus]}
+          <Icon name="key" size={12} /> {t(E2EE_LABEL_KEY[e2eeStatus])}
         </span>
         <span className="oc-status-item">
           {user?.displayName}
